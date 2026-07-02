@@ -3,46 +3,38 @@ from __future__ import annotations
 import json
 import traceback
 import xml.dom.minidom
-from collections import deque
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from threading import Lock
-from typing import Any
+from typing import Any, cast
 
 import requests
+from sqlalchemy import delete, select
+
+from app.extensions import db
+from app.models import AppErrorLog, WeatherApiRequestLog
 
 _MAX_REQUESTS = 100
 _MAX_ERRORS = 100
-
-_lock = Lock()
-_request_log: deque[WeatherApiRequestLog] = deque(maxlen=_MAX_REQUESTS)
-_error_log: deque[AppErrorLog] = deque(maxlen=_MAX_ERRORS)
-
-
-@dataclass
-class WeatherApiRequestLog:
-    timestamp: datetime
-    method: str
-    url: str
-    client_headers: dict[str, str]
-    server_headers: dict[str, str]
-    response_body: str
-    status_code: int | None
-
-
-@dataclass
-class AppErrorLog:
-    timestamp: datetime
-    source: str
-    message: str
-    exception_type: str | None = None
-    traceback: str | None = None
 
 
 def _header_dict(headers: Any) -> dict[str, str]:
     if headers is None:
         return {}
     return {str(key): str(value) for key, value in headers.items()}
+
+
+def _prune[M: WeatherApiRequestLog | AppErrorLog](model: type[M], limit: int) -> None:
+    excess = model.query.count() - limit
+    if excess <= 0:
+        return
+    oldest_ids = (
+        db.session.execute(
+            select(model.id).order_by(model.timestamp.asc()).limit(excess)
+        )
+        .scalars()
+        .all()
+    )
+    if oldest_ids:
+        db.session.execute(delete(model).where(model.id.in_(oldest_ids)))
 
 
 def format_http_body(body: str, headers: dict[str, str] | None = None) -> str:
@@ -90,8 +82,10 @@ def log_weather_api_request(
         response_body=response_body,
         status_code=status_code,
     )
-    with _lock:
-        _request_log.appendleft(entry)
+    db.session.add(entry)
+    db.session.commit()
+    _prune(WeatherApiRequestLog, _MAX_REQUESTS)
+    db.session.commit()
 
 
 def log_weather_api_request_from_response(response: requests.Response) -> None:
@@ -155,28 +149,36 @@ def log_app_error(source: str, message: str, exc: BaseException | None = None) -
         exception_type=type(exc).__name__ if exc is not None else None,
         traceback=traceback.format_exc() if exc is not None else None,
     )
-    with _lock:
-        _error_log.appendleft(entry)
+    db.session.add(entry)
+    db.session.commit()
+    _prune(AppErrorLog, _MAX_ERRORS)
+    db.session.commit()
 
 
 def get_weather_api_requests() -> list[WeatherApiRequestLog]:
-    with _lock:
-        return list(_request_log)
+    return cast(
+        list[WeatherApiRequestLog],
+        WeatherApiRequestLog.query.order_by(WeatherApiRequestLog.timestamp.desc())
+        .limit(_MAX_REQUESTS)
+        .all(),
+    )
 
 
 def get_app_errors() -> list[AppErrorLog]:
-    with _lock:
-        return list(_error_log)
+    return cast(
+        list[AppErrorLog],
+        AppErrorLog.query.order_by(AppErrorLog.timestamp.desc()).limit(_MAX_ERRORS).all(),
+    )
 
 
 def clear_weather_api_requests() -> None:
-    with _lock:
-        _request_log.clear()
+    db.session.execute(delete(WeatherApiRequestLog))
+    db.session.commit()
 
 
 def clear_app_errors() -> None:
-    with _lock:
-        _error_log.clear()
+    db.session.execute(delete(AppErrorLog))
+    db.session.commit()
 
 
 def clear_all() -> None:

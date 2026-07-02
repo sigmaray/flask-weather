@@ -6,8 +6,8 @@ from typing import Any, cast
 import requests
 from sqlalchemy.exc import IntegrityError
 
+from app.app_log import log_app_error, weather_api_get
 from app.extensions import db
-from app.memory_log import log_app_error, weather_api_get
 from app.models import AppSettings, City, OmWeatherRecord, OwmWeatherRecord
 from app.services.geocoding import GeocodingError, geocode_city
 

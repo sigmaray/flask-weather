@@ -151,8 +151,8 @@ After login you land on the **Cities** list. All sections live under `/admin`:
 | **Settings** | Global default check interval (minutes) |
 | **Background Tasks** | Scheduler job list and status |
 | **Map** | Leaflet map with latest temperature per city |
-| **API Requests** | In-memory log of outbound weather/geocoding HTTP calls |
-| **Error Log** | In-memory log of application errors |
+| **API Requests** | Log of outbound weather/geocoding HTTP calls (last 100, in database) |
+| **Error Log** | Log of application errors (last 100, in database) |
 
 ### Adding a city
 
@@ -274,4 +274,4 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on push/PR to `main`:
 - Set a strong `SECRET_KEY`.
 - Use a managed PostgreSQL instance and set `DATABASE_URL` accordingly. For a shared PostgreSQL 16 setup on a VPS (one instance, multiple Docker apps), see [docs/example-postgresql-docker-compose/README.md](docs/example-postgresql-docker-compose/README.md).
 - The Docker image runs `flask db upgrade` before Gunicorn on startup.
-- API and error logs are stored **in memory** and reset on process restart — they are intended for debugging, not long-term auditing.
+- API and error logs are stored in **PostgreSQL** (last 100 entries per log) and shared across web and worker processes.

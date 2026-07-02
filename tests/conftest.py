@@ -13,12 +13,14 @@ from app.models import AppSettings, User
 
 
 @pytest.fixture(autouse=True)
-def clear_memory_logs() -> Generator[None, None, None]:
-    from app.memory_log import clear_all
+def clear_app_logs(app: Flask) -> Generator[None, None, None]:
+    from app.app_log import clear_all
 
-    clear_all()
+    with app.app_context():
+        clear_all()
     yield
-    clear_all()
+    with app.app_context():
+        clear_all()
 
 
 @pytest.fixture
@@ -112,7 +114,7 @@ def mock_weather_api() -> Generator[None, None, None]:
             "uv_index_max": [5.5],
         },
     }
-    with patch("app.memory_log.requests.get") as mock_get:
+    with patch("app.app_log.requests.get") as mock_get:
         mock_get.return_value.json.return_value = response_data
         mock_get.return_value.raise_for_status = lambda: None
         mock_get.return_value.url = "https://api.open-meteo.com/v1/forecast?latitude=48.8566"

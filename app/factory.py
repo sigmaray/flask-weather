@@ -8,8 +8,8 @@ from flask_login import current_user
 from sqlalchemy import text
 from werkzeug.exceptions import HTTPException
 
+from app.app_log import log_app_error
 from app.extensions import db, login_manager, migrate
-from app.memory_log import log_app_error
 from app.models import User
 
 
@@ -39,9 +39,9 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         return db.session.get(User, int(user_id))
 
     from app.admin import init_admin
+    from app.app_log import format_http_body
     from app.blueprints.auth import auth_bp
     from app.cli import register_cli
-    from app.memory_log import format_http_body
     from app.scheduler import init_scheduler
     from app.services.weather_codes import weather_code_label
     from app.vcr_setup import apply_vcr_if_e2e

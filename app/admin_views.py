@@ -624,7 +624,7 @@ class SchedulerAdmin(SecureBaseView):
                 scheduler.pause_job(job_id)
                 flash(f"Job {job_id} paused successfully.", "success")
             except Exception as e:
-                from app.memory_log import log_app_error
+                from app.app_log import log_app_error
 
                 log_app_error("scheduler.pause", f"Failed to pause job {job_id}: {e}", e)
                 flash(f"Failed to pause job {job_id}: {e}", "danger")
@@ -643,7 +643,7 @@ class SchedulerAdmin(SecureBaseView):
                 scheduler.resume_job(job_id)
                 flash(f"Job {job_id} resumed successfully.", "success")
             except Exception as e:
-                from app.memory_log import log_app_error
+                from app.app_log import log_app_error
 
                 log_app_error("scheduler.resume", f"Failed to resume job {job_id}: {e}", e)
                 flash(f"Failed to resume job {job_id}: {e}", "danger")
@@ -662,7 +662,7 @@ class SchedulerAdmin(SecureBaseView):
                 scheduler.remove_job(job_id)
                 flash(f"Job {job_id} removed successfully.", "success")
             except Exception as e:
-                from app.memory_log import log_app_error
+                from app.app_log import log_app_error
 
                 log_app_error("scheduler.remove", f"Failed to remove job {job_id}: {e}", e)
                 flash(f"Failed to remove job {job_id}: {e}", "danger")
@@ -675,7 +675,7 @@ class SchedulerAdmin(SecureBaseView):
 class WeatherApiLogAdmin(SecureBaseView):
     @expose("/")
     def index(self) -> Any:
-        from app.memory_log import get_weather_api_requests
+        from app.app_log import get_weather_api_requests
 
         return self.render(
             "admin/weather_api_log.html",
@@ -686,7 +686,7 @@ class WeatherApiLogAdmin(SecureBaseView):
 class AppErrorLogAdmin(SecureBaseView):
     @expose("/")
     def index(self) -> Any:
-        from app.memory_log import get_app_errors
+        from app.app_log import get_app_errors
 
         return self.render(
             "admin/app_error_log.html",

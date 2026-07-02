@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 from flask.testing import FlaskClient
 
-from app.memory_log import format_http_body, get_app_errors, get_weather_api_requests
+from app.app_log import format_http_body, get_app_errors, get_weather_api_requests
 from app.models import City
 
 
@@ -64,7 +64,7 @@ def test_weather_api_log_page(
 
 
 def test_app_error_log_page(auth_client: FlaskClient) -> None:
-    from app.memory_log import log_app_error
+    from app.app_log import log_app_error
 
     log_app_error("test.source", "Something went wrong", ValueError("boom"))
 
@@ -103,7 +103,7 @@ def test_weather_api_request_logged_on_failure(
         mock_response.request.method = "GET"
         mock_response.request.headers = {"User-Agent": "python-requests"}
 
-        with patch("app.memory_log.requests.get", return_value=mock_response):
+        with patch("app.app_log.requests.get", return_value=mock_response):
             from app.services.weather import WeatherFetchError, fetch_weather_for_city
 
             with pytest.raises(WeatherFetchError):

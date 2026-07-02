@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 from flask.testing import FlaskClient
 
+from app.app_log import get_app_errors
 from app.extensions import db
-from app.memory_log import get_app_errors
 from app.models import City, OmWeatherRecord, User
 
 

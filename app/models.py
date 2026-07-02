@@ -219,3 +219,33 @@ class OwmWeatherRecord(db.Model):  # type: ignore[name-defined,misc]
 
     def __repr__(self) -> str:
         return f"<OwmWeatherRecord city_id={self.city_id} at {self.recorded_at}>"
+
+
+class WeatherApiRequestLog(db.Model):  # type: ignore[name-defined,misc]
+    __tablename__ = "weather_api_request_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime, nullable=False, index=True)
+    method = db.Column(db.String(16), nullable=False)
+    url = db.Column(db.Text, nullable=False)
+    client_headers = db.Column(db.JSON, nullable=False, default=dict)
+    server_headers = db.Column(db.JSON, nullable=False, default=dict)
+    response_body = db.Column(db.Text, nullable=False, default="")
+    status_code = db.Column(db.Integer, nullable=True)
+
+    def __repr__(self) -> str:
+        return f"<WeatherApiRequestLog {self.method} {self.url!r}>"
+
+
+class AppErrorLog(db.Model):  # type: ignore[name-defined,misc]
+    __tablename__ = "app_error_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime, nullable=False, index=True)
+    source = db.Column(db.String(128), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    exception_type = db.Column(db.String(128), nullable=True)
+    traceback = db.Column(db.Text, nullable=True)
+
+    def __repr__(self) -> str:
+        return f"<AppErrorLog {self.source!r}>"

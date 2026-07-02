@@ -115,7 +115,7 @@ def test_fetch_weather_open_meteo_only(app, paris_city, mock_geocoding) -> None:
         settings.enable_openweathermap = False
         db.session.commit()
 
-        with patch("app.memory_log.requests.get") as mock_get:
+        with patch("app.app_log.requests.get") as mock_get:
             mock_get.return_value = _mock_response(
                 "https://api.open-meteo.com/v1/forecast",
                 OPEN_METEO_RESPONSE,
@@ -140,7 +140,7 @@ def test_fetch_weather_openweathermap_only(app, paris_city, mock_geocoding) -> N
         settings.openweathermap_api_key = "test-api-key"
         db.session.commit()
 
-        with patch("app.memory_log.requests.get") as mock_get:
+        with patch("app.app_log.requests.get") as mock_get:
             mock_get.return_value = _mock_response(
                 "https://api.openweathermap.org/data/2.5/weather",
                 OWM_RESPONSE,
@@ -174,7 +174,7 @@ def test_fetch_weather_both_sources(app, paris_city, mock_geocoding) -> None:
                 return _mock_response(url, OWM_RESPONSE)
             raise AssertionError(f"Unexpected URL: {url}")
 
-        with patch("app.memory_log.requests.get", side_effect=fake_get):
+        with patch("app.app_log.requests.get", side_effect=fake_get):
             open_meteo_record, owm_record = fetch_weather_for_city(city)
 
         assert open_meteo_record is not None

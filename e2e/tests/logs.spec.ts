@@ -31,7 +31,7 @@ test.describe.serial("Logs", () => {
 
     await page.getByRole("link", { name: "API Requests", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/weather_api_log/);
-    await expect(page.getByText("Weather API Requests (last 100, in memory)")).toBeVisible();
+    await expect(page.getByText("Weather API Requests (last 100)")).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Method" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Status" })).toBeVisible();
 
@@ -67,7 +67,7 @@ test.describe.serial("Logs", () => {
 
     await page.getByRole("link", { name: "Error Log", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/app_error_log/);
-    await expect(page.getByText("Application Errors (last 100, in memory)")).toBeVisible();
+    await expect(page.getByText("Application Errors (last 100)")).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Source" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Traceback" })).toBeVisible();
 
