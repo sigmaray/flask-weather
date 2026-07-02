@@ -204,18 +204,28 @@ document.querySelectorAll('.weather-history-row').forEach((row) => {
 
 const charts = [];
 
+function chartTimeLines(local, utc) {
+    const lines = [];
+    if (local) {
+        lines.push(local);
+    }
+    lines.push(`${utc} UTC`);
+    return lines;
+}
+
 function makeChart(canvasId, label, data, color) {
     const ctx = document.getElementById(canvasId);
     if (!ctx) {
         return;
     }
+    const { labels_local: labelsLocal, labels_utc: labelsUtc, values } = data;
     charts.push(new Chart(ctx, {
         type: 'line',
         data: {
-            labels: data.labels,
+            labels: labelsUtc,
             datasets: [{
                 label: label,
-                data: data.values,
+                data: values,
                 borderColor: color,
                 backgroundColor: color + '33',
                 tension: 0.2,
@@ -225,28 +235,52 @@ function makeChart(canvasId, label, data, color) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            scales: { x: { ticks: { maxTicksLimit: 10 } } }
+            layout: {
+                padding: { bottom: 12 },
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        maxTicksLimit: 10,
+                        autoSkip: true,
+                        callback(_value, index) {
+                            return chartTimeLines(labelsLocal[index], labelsUtc[index]);
+                        },
+                    },
+                },
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        title: (items) => chartTimeLines(
+                            labelsLocal[items[0].dataIndex],
+                            labelsUtc[items[0].dataIndex],
+                        ),
+                    },
+                },
+            },
         }
     }));
 }
 
 {% if owm_records %}
 const owmChartData = {{ owm_chart_data_json | safe }};
-makeChart('owm-temperatureChart', 'Temperature °C', { labels: owmChartData.labels, values: owmChartData.temperatures }, '#e74c3c');
-makeChart('owm-humidityChart', 'Humidity %', { labels: owmChartData.labels, values: owmChartData.humidity }, '#3498db');
-makeChart('owm-pressureChart', 'Pressure mmHg', { labels: owmChartData.labels, values: owmChartData.pressure }, '#34495e');
-makeChart('owm-windChart', 'Wind m/s', { labels: owmChartData.labels, values: owmChartData.wind }, '#2ecc71');
-makeChart('owm-cloudinessChart', 'Cloudiness %', { labels: owmChartData.labels, values: owmChartData.cloudiness }, '#9b59b6');
+makeChart('owm-temperatureChart', 'Temperature °C', { labels_local: owmChartData.labels_local, labels_utc: owmChartData.labels_utc, values: owmChartData.temperatures }, '#e74c3c');
+makeChart('owm-humidityChart', 'Humidity %', { labels_local: owmChartData.labels_local, labels_utc: owmChartData.labels_utc, values: owmChartData.humidity }, '#3498db');
+makeChart('owm-pressureChart', 'Pressure mmHg', { labels_local: owmChartData.labels_local, labels_utc: owmChartData.labels_utc, values: owmChartData.pressure }, '#34495e');
+makeChart('owm-windChart', 'Wind m/s', { labels_local: owmChartData.labels_local, labels_utc: owmChartData.labels_utc, values: owmChartData.wind }, '#2ecc71');
+makeChart('owm-cloudinessChart', 'Cloudiness %', { labels_local: owmChartData.labels_local, labels_utc: owmChartData.labels_utc, values: owmChartData.cloudiness }, '#9b59b6');
 {% endif %}
 
 {% if om_records %}
 const omChartData = {{ om_chart_data_json | safe }};
-makeChart('om-temperatureChart', 'Temperature °C', { labels: omChartData.labels, values: omChartData.temperatures }, '#e74c3c');
-makeChart('om-humidityChart', 'Humidity %', { labels: omChartData.labels, values: omChartData.humidity }, '#3498db');
-makeChart('om-pressureChart', 'Pressure mmHg', { labels: omChartData.labels, values: omChartData.pressure }, '#34495e');
-makeChart('om-windChart', 'Wind m/s', { labels: omChartData.labels, values: omChartData.wind }, '#2ecc71');
+makeChart('om-temperatureChart', 'Temperature °C', { labels_local: omChartData.labels_local, labels_utc: omChartData.labels_utc, values: omChartData.temperatures }, '#e74c3c');
+makeChart('om-humidityChart', 'Humidity %', { labels_local: omChartData.labels_local, labels_utc: omChartData.labels_utc, values: omChartData.humidity }, '#3498db');
+makeChart('om-pressureChart', 'Pressure mmHg', { labels_local: omChartData.labels_local, labels_utc: omChartData.labels_utc, values: omChartData.pressure }, '#34495e');
+makeChart('om-windChart', 'Wind m/s', { labels_local: omChartData.labels_local, labels_utc: omChartData.labels_utc, values: omChartData.wind }, '#2ecc71');
 makeChart('om-snowChart', 'Snow depth cm', {
-    labels: omChartData.labels,
+    labels_local: omChartData.labels_local,
+    labels_utc: omChartData.labels_utc,
     values: omChartData.snow_depth.map(v => v === null ? null : v * 100),
 }, '#9b59b6');
 {% endif %}

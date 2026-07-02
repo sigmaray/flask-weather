@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from flask.testing import FlaskClient
 
+from app.admin_views import _chart_time_labels
 from app.app_log import get_app_errors
 from app.extensions import db
 from app.models import City, OmWeatherRecord, User
@@ -226,6 +227,26 @@ def test_city_detail_with_records(auth_client: FlaskClient) -> None:
     assert b"om-temperatureChart" in response.data
     assert b"om-pressureChart" in response.data
     assert b"om-snowChart" in response.data
+    assert b'"labels_local": ["2026-01-01 13:00"]' in response.data
+    assert b'"labels_utc": ["2026-01-01 12:00"]' in response.data
+
+
+def test_chart_time_labels() -> None:
+    om_record = OmWeatherRecord(
+        city_id=1,
+        recorded_at=datetime(2026, 1, 1, 12, 0),
+        observed_at_local=datetime(2026, 1, 1, 13, 0),
+        timezone="Europe/Berlin",
+        temperature_c=10.0,
+    )
+    assert _chart_time_labels(om_record) == ("2026-01-01 13:00", "2026-01-01 12:00")
+
+    om_record_no_local = OmWeatherRecord(
+        city_id=1,
+        recorded_at=datetime(2026, 1, 1, 12, 0),
+        temperature_c=10.0,
+    )
+    assert _chart_time_labels(om_record_no_local) == (None, "2026-01-01 12:00")
 
 
 def test_fetch_weather_tools_by_coordinates(

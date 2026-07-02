@@ -19,10 +19,31 @@ from app.services.weather import ensure_city_coordinates
 from app.services.weather_codes import owm_weather_emoji, weather_code_emoji, weather_code_label
 
 
+_CHART_TIME_FMT = "%Y-%m-%d %H:%M"
+
+
+def _chart_time_labels(record: Any) -> tuple[str | None, str]:
+    utc_str = record.observed_at_utc.strftime(_CHART_TIME_FMT)
+    local_dt = getattr(record, "observed_at_local", None)
+    if local_dt is None:
+        return None, utc_str
+    return local_dt.strftime(_CHART_TIME_FMT), utc_str
+
+
+def _chart_time_fields(records: list[Any]) -> dict[str, list[str | None]]:
+    if not records:
+        return {"labels_local": [], "labels_utc": []}
+    local_labels, utc_labels = zip(*[_chart_time_labels(r) for r in records], strict=True)
+    return {
+        "labels_local": list(local_labels),
+        "labels_utc": list(utc_labels),
+    }
+
+
 def _build_open_meteo_chart_data(records: list[Any]) -> dict[str, Any]:
     chronological = list(reversed(records))
     return {
-        "labels": [r.display_time.strftime("%Y-%m-%d %H:%M") for r in chronological],
+        **_chart_time_fields(chronological),
         "temperatures": [r.temperature_c for r in chronological],
         "humidity": [r.humidity_percent for r in chronological],
         "wind": [r.wind_speed_ms for r in chronological],
@@ -34,7 +55,7 @@ def _build_open_meteo_chart_data(records: list[Any]) -> dict[str, Any]:
 def _build_openweathermap_chart_data(records: list[Any]) -> dict[str, Any]:
     chronological = list(reversed(records))
     return {
-        "labels": [r.display_time.strftime("%Y-%m-%d %H:%M") for r in chronological],
+        **_chart_time_fields(chronological),
         "temperatures": [r.temperature_c for r in chronological],
         "humidity": [r.humidity_percent for r in chronological],
         "wind": [r.wind_speed_ms for r in chronological],
