@@ -46,18 +46,21 @@ export async function readCitiesCount(page: Page): Promise<string> {
   return value?.trim() ?? "0";
 }
 
-export async function readOmWeatherRecordsCount(page: Page): Promise<string> {
-  const value = await page
-    .locator('p:has-text("Open-Meteo records:") strong')
+async function readWeatherFetchStat(page: Page, label: string): Promise<string> {
+  const text = await page
+    .locator('.card:has(.card-header:text("Weather fetch")) p.text-muted')
+    .first()
     .textContent();
-  return value?.trim() ?? "0";
+  const match = text?.match(new RegExp(`${label}:\\s*(\\d+)`));
+  return match?.[1] ?? "0";
+}
+
+export async function readOmWeatherRecordsCount(page: Page): Promise<string> {
+  return readWeatherFetchStat(page, "Open-Meteo records");
 }
 
 export async function readOwmWeatherRecordsCount(page: Page): Promise<string> {
-  const value = await page
-    .locator('p:has-text("OpenWeatherMap records:") strong')
-    .textContent();
-  return value?.trim() ?? "0";
+  return readWeatherFetchStat(page, "OpenWeatherMap records");
 }
 
 export async function readWeatherRecordsCount(page: Page): Promise<string> {

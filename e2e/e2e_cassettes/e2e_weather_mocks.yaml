@@ -55,7 +55,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=52.52437&longitude=13.41053&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=52.52437&longitude=13.41053&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":52.52,\"longitude\":13.419998,\"generationtime_ms\":0.15985965728759766,\"utc_offset_seconds\":7200,\"timezone\":\"Europe/Berlin\",\"timezone_abbreviation\":\"GMT+2\",\"elevation\":46.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -131,7 +131,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=48.85341&longitude=2.3488&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=48.85341&longitude=2.3488&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":48.86,\"longitude\":2.3399997,\"generationtime_ms\":0.2562999725341797,\"utc_offset_seconds\":7200,\"timezone\":\"Europe/Paris\",\"timezone_abbreviation\":\"GMT+2\",\"elevation\":43.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -205,7 +205,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=51.50853&longitude=-0.12574&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=51.50853&longitude=-0.12574&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":51.5,\"longitude\":-0.25,\"generationtime_ms\":0.3942251205444336,\"utc_offset_seconds\":3600,\"timezone\":\"Europe/London\",\"timezone_abbreviation\":\"GMT+1\",\"elevation\":23.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -278,7 +278,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=35.6895&longitude=139.69171&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=35.6895&longitude=139.69171&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":35.7,\"longitude\":139.6875,\"generationtime_ms\":0.12421607971191406,\"utc_offset_seconds\":32400,\"timezone\":\"Asia/Tokyo\",\"timezone_abbreviation\":\"GMT+9\",\"elevation\":40.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -358,7 +358,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=40.71427&longitude=-74.00597&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=40.71427&longitude=-74.00597&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":40.710335,\"longitude\":-73.99308,\"generationtime_ms\":0.19478797912597656,\"utc_offset_seconds\":-14400,\"timezone\":\"America/New_York\",\"timezone_abbreviation\":\"GMT-4\",\"elevation\":51.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -423,7 +423,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=67.50867&longitude=64.0667&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=67.50867&longitude=64.0667&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":67.59226,\"longitude\":64.086685,\"generationtime_ms\":0.16820430755615234,\"utc_offset_seconds\":10800,\"timezone\":\"Europe/Moscow\",\"timezone_abbreviation\":\"GMT+3\",\"elevation\":168.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -497,7 +497,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=-45.03023&longitude=168.6627&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=-45.03023&longitude=168.6627&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":-45.026363,\"longitude\":168.68013,\"generationtime_ms\":0.1590251922607422,\"utc_offset_seconds\":43200,\"timezone\":\"Pacific/Auckland\",\"timezone_abbreviation\":\"GMT+12\",\"elevation\":324.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -570,7 +570,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=54.77826&longitude=32.05088&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=54.77826&longitude=32.05088&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":54.75,\"longitude\":32.0625,\"generationtime_ms\":0.10561943054199219,\"utc_offset_seconds\":10800,\"timezone\":\"Europe/Moscow\",\"timezone_abbreviation\":\"GMT+3\",\"elevation\":247.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -643,7 +643,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=55.75204&longitude=37.61781&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=55.75204&longitude=37.61781&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":55.75,\"longitude\":37.625,\"generationtime_ms\":0.1304149627685547,\"utc_offset_seconds\":10800,\"timezone\":\"Europe/Moscow\",\"timezone_abbreviation\":\"GMT+3\",\"elevation\":151.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo
@@ -716,7 +716,7 @@ interactions:
       User-Agent:
       - python-requests/2.34.2
     method: GET
-    uri: https://api.open-meteo.com/v1/forecast?latitude=53.90019&longitude=27.56653&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
+    uri: https://api.open-meteo.com/v1/forecast?latitude=53.90019&longitude=27.56653&current=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cpressure_msl%2Capparent_temperature%2Cwind_speed_10m%2Cweather_code%2Cprecipitation%2Csnow_depth%2Ccloud_cover&daily=uv_index_max&timezone=auto&wind_speed_unit=ms
   response:
     body:
       string: "{\"latitude\":53.900345,\"longitude\":27.561417,\"generationtime_ms\":0.1533031463623047,\"utc_offset_seconds\":10800,\"timezone\":\"Europe/Minsk\",\"timezone_abbreviation\":\"GMT+3\",\"elevation\":226.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"temperature_2m\":\"\xB0C\",\"relative_humidity_2m\":\"%\",\"dew_point_2m\":\"\xB0C\",\"pressure_msl\":\"hPa\",\"apparent_temperature\":\"\xB0C\",\"wind_speed_10m\":\"m/s\",\"weather_code\":\"wmo

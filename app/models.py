@@ -147,20 +147,20 @@ class OmWeatherRecord(db.Model):  # type: ignore[name-defined,misc]
             try:
                 local_tz = ZoneInfo(self.timezone)
                 local_aware = self.observed_at_local.replace(tzinfo=local_tz)
-                return local_aware.astimezone(UTC).replace(tzinfo=None)
+                return cast(datetime, local_aware.astimezone(UTC).replace(tzinfo=None))
             except (KeyError, ValueError):
                 pass
-        return self.recorded_at
+        return cast(datetime, self.recorded_at)
 
     @property
     def feels_like_c(self) -> float | None:
-        return self.apparent_temperature_c
+        return cast(float | None, self.apparent_temperature_c)
 
     @property
     def snow_depth_cm(self) -> float | None:
         if self.snow_depth_m is None:
             return None
-        return self.snow_depth_m * 100
+        return cast(float, self.snow_depth_m * 100)
 
     def __repr__(self) -> str:
         return f"<OmWeatherRecord city_id={self.city_id} at {self.recorded_at}>"
@@ -201,21 +201,21 @@ class OwmWeatherRecord(db.Model):  # type: ignore[name-defined,misc]
 
     @property
     def display_time(self) -> datetime:
-        return self.observed_at
+        return cast(datetime, self.observed_at)
 
     @property
     def observed_at_utc(self) -> datetime:
-        return self.observed_at
+        return cast(datetime, self.observed_at)
 
     @property
     def observed_at_local(self) -> datetime | None:
         if self.timezone_offset_sec is None:
             return None
-        return self.observed_at + timedelta(seconds=self.timezone_offset_sec)
+        return cast(datetime, self.observed_at + timedelta(seconds=self.timezone_offset_sec))
 
     @property
     def snow_depth_cm(self) -> float | None:
-        return self.snow_1h_mm
+        return cast(float | None, self.snow_1h_mm)
 
     def __repr__(self) -> str:
         return f"<OwmWeatherRecord city_id={self.city_id} at {self.recorded_at}>"
