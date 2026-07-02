@@ -2,10 +2,12 @@ import { test, expect } from "@playwright/test";
 
 import { login } from "./support/auth";
 import {
+  acceptNextConfirm,
   ensureTestCitiesSeeded,
   expectFlash,
   openCityDetails,
   openCreateCityForm,
+  readOmWeatherRecordsCount,
 } from "./support/helpers";
 
 test.describe.configure({ mode: "serial" });
@@ -93,6 +95,17 @@ test.describe("Cities", () => {
   });
 
   test("fetch now on city detail stores a weather record", async ({ page }) => {
+    // VCR replays a fixed observation time, so clear prior records to test a fresh fetch.
+    await page.goto("/admin/tools/");
+    if ((await readOmWeatherRecordsCount(page)) !== "0") {
+      acceptNextConfirm(page);
+      await page.getByRole("button", { name: "Clear Open-Meteo" }).click();
+      await expectFlash(
+        page,
+        /Deleted \d+ Open-Meteo weather record\(s\)\.|No Open-Meteo weather records to delete\./,
+      );
+    }
+
     await openCityDetails(page, "Berlin");
     await page.getByRole("tab", { name: "Open-Meteo", exact: true }).click();
 

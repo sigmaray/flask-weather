@@ -18,7 +18,6 @@ from app.services.geocoding import GeocodingError
 from app.services.weather import ensure_city_coordinates
 from app.services.weather_codes import owm_weather_emoji, weather_code_emoji, weather_code_label
 
-
 _CHART_TIME_FMT = "%Y-%m-%d %H:%M"
 
 
