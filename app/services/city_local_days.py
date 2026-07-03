@@ -127,14 +127,18 @@ def local_day_to_utc_bounds(
     return start_utc, end_utc
 
 
-def record_local_day(record: OmWeatherRecord | OwmWeatherRecord) -> date:
+def record_local_day(record: OmWeatherRecord | OwmWeatherRecord, tz: timezone | ZoneInfo | None = None) -> date:
     if isinstance(record, OmWeatherRecord):
+        if tz is not None:
+            return record.recorded_at.replace(tzinfo=UTC).astimezone(tz).date()
         if record.observed_at_local is not None:
             return cast(date, record.observed_at_local.date())
         return cast(date, record.recorded_at.date())
     local_dt = record.observed_at_local
     if local_dt is not None:
         return local_dt.date()
+    if tz is not None:
+        return record.recorded_at.replace(tzinfo=UTC).astimezone(tz).date()
     return cast(date, record.recorded_at.date())
 
 
@@ -167,27 +171,7 @@ def _records_for_local_day(
     tz: timezone | ZoneInfo,
 ) -> list[Any]:
     start_utc, end_utc = local_day_to_utc_bounds(local_day, tz)
-    if model is OmWeatherRecord:
-        return cast(
-            list[Any],
-            OmWeatherRecord.query.filter(
-                OmWeatherRecord.city_id == city_id,
-                or_(
-                    and_(
-                        OmWeatherRecord.observed_at_local.isnot(None),
-                        func.date(OmWeatherRecord.observed_at_local) == local_day,
-                    ),
-                    and_(
-                        OmWeatherRecord.observed_at_local.is_(None),
-                        OmWeatherRecord.recorded_at >= start_utc,
-                        OmWeatherRecord.recorded_at < end_utc,
-                    ),
-                ),
-            )
-            .order_by(OmWeatherRecord.recorded_at.asc())
-            .all(),
-        )
-
+    
     margin = timedelta(hours=14)
     candidates = (
         model.query.filter(
@@ -201,7 +185,7 @@ def _records_for_local_day(
     return [
         cast(Any, record)
         for record in candidates
-        if record_local_day(cast(Any, record)) == local_day
+        if record_local_day(cast(Any, record), tz) == local_day
     ]
 
 
@@ -235,8 +219,8 @@ def _find_adjacent_local_day(
     if oldest_record is None or latest_record is None:
         return None
 
-    min_day = record_local_day(cast(Any, oldest_record))
-    max_day = record_local_day(cast(Any, latest_record))
+    min_day = record_local_day(cast(Any, oldest_record), tz)
+    max_day = record_local_day(cast(Any, latest_record), tz)
     candidate = current_day + timedelta(days=direction)
 
     if direction < 0:
@@ -255,12 +239,13 @@ def _find_adjacent_local_day(
 
 def default_local_day(city_id: int, source: str) -> date | None:
     model = _source_model(source)
+    tz = resolve_source_timezone(city_id, source)
     latest = (
         model.query.filter_by(city_id=city_id).order_by(model.recorded_at.desc()).first()
     )
     if latest is None:
         return None
-    return record_local_day(cast(Any, latest))
+    return record_local_day(cast(Any, latest), tz)
 
 
 def list_local_days_with_records(city_id: int, source: str) -> list[date]:
@@ -269,7 +254,7 @@ def list_local_days_with_records(city_id: int, source: str) -> list[date]:
     records = model.query.filter_by(city_id=city_id).order_by(model.recorded_at.asc()).all()
     if not records:
         return []
-    candidate_days = sorted({record_local_day(cast(Any, record)) for record in records})
+    candidate_days = sorted({record_local_day(cast(Any, record), tz) for record in records})
     return [
         day
         for day in candidate_days
