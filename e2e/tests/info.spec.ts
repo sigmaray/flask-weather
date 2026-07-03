@@ -38,7 +38,7 @@ test.describe.serial("Info", () => {
 
     const omRow = page.getByRole("row", { name: /Open-Meteo weather records/ });
     await expect(omRow.getByRole("cell").nth(1)).not.toHaveText("0");
-    await expect(omRow.getByRole("cell").nth(2)).toContainText(/UTC$/);
-    await expect(omRow.getByRole("cell").nth(3)).toContainText(/UTC$/);
+    await expect(omRow.getByRole("cell").nth(2)).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/);
+    await expect(omRow.getByRole("cell").nth(3)).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/);
   });
 });

@@ -75,7 +75,7 @@ export async function clearOmWeatherRecords(page: Page): Promise<void> {
 
 export async function seedOmWeatherDemoHistory(
   page: Page,
-  count = 51,
+  count = 510,
 ): Promise<void> {
   await page.goto("/admin/tools/");
   await page.evaluate((recordCount) => {
@@ -92,6 +92,27 @@ export async function seedOmWeatherDemoHistory(
   }, count);
   await expect(page).toHaveURL(/\/admin\/tools/);
   await expectFlash(page, new RegExp(`Added ${count} Open-Meteo demo records for Berlin`));
+}
+
+export async function seedOwmWeatherDemoHistory(
+  page: Page,
+  count = 510,
+): Promise<void> {
+  await page.goto("/admin/tools/");
+  await page.evaluate((recordCount) => {
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/admin/tools/seed-owm-demo-history/";
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "count";
+    input.value = String(recordCount);
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+  }, count);
+  await expect(page).toHaveURL(/\/admin\/tools/);
+  await expectFlash(page, new RegExp(`Added ${count} OpenWeatherMap demo records for Berlin`));
 }
 
 export async function readOwmWeatherRecordsCount(page: Page): Promise<string> {

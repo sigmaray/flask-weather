@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from unittest.mock import patch
 
 from flask.testing import FlaskClient
 
-from app.admin_views import _chart_time_labels
 from app.app_log import get_app_errors
 from app.extensions import db
 from app.models import City, OmWeatherRecord, User
@@ -212,7 +211,7 @@ def test_city_detail_with_records(auth_client: FlaskClient) -> None:
         city_id = city.id
         record_id = record.id
 
-    response = auth_client.get(f"/admin/admin_cities/details/?id={city_id}")
+    response = auth_client.get(f"/admin/admin_cities/details/?id={city_id}&tab=om&view=table")
     assert response.status_code == 200
     assert f"/admin/weather_records/details/?id={record_id}".encode() in response.data
     assert b"List" in response.data
@@ -224,66 +223,16 @@ def test_city_detail_with_records(auth_client: FlaskClient) -> None:
     assert b"Mainly clear" in response.data
     assert b"OpenWeatherMap" in response.data
     assert b"Open-Meteo" in response.data
-    assert b"om-temperatureChart" in response.data
-    assert b"om-pressureChart" in response.data
-    assert b"om-snowChart" in response.data
-    assert b'"labels_local": ["2026-01-01 13:00"]' in response.data
-    assert b'"labels_utc": ["2026-01-01 12:00"]' in response.data
+    assert b"Table" in response.data
+    assert b"Charts" in response.data
 
-
-def test_city_detail_weather_history_pagination(auth_client: FlaskClient) -> None:
-    with auth_client.application.app_context():
-        city = City(name="Paginated", country="Testland")
-        db.session.add(city)
-        db.session.flush()
-        for hour in range(51):
-            observed_at = datetime(2026, 1, 1) + timedelta(hours=hour)
-            db.session.add(
-                OmWeatherRecord(
-                    city_id=city.id,
-                    recorded_at=observed_at,
-                    observed_at_local=observed_at,
-                    timezone="UTC",
-                    temperature_c=float(hour),
-                    weather_code=0,
-                )
-            )
-        db.session.commit()
-        city_id = city.id
-
-    page1 = auth_client.get(f"/admin/admin_cities/details/?id={city_id}&tab=om")
-    assert page1.status_code == 200
-    assert page1.data.count(b'<tr class="weather-history-row"') == 50
-    assert b"Page 1 of 2" in page1.data
-    assert "1–50 of 51 records".encode() in page1.data
-
-    page2 = auth_client.get(
-        f"/admin/admin_cities/details/?id={city_id}&tab=om&om_page=2"
+    charts_response = auth_client.get(
+        f"/admin/admin_cities/details/?id={city_id}&tab=om&view=charts"
     )
-    assert page2.status_code == 200
-    assert page2.data.count(b'<tr class="weather-history-row"') == 1
-    assert b"Page 2 of 2" in page2.data
-    assert "51–51 of 51 records".encode() in page2.data
-    assert b"0.00" in page2.data
-    assert b'"temperatures": [0.0]' in page2.data
-    assert b'"temperatures": [1.0' in page1.data
-
-def test_chart_time_labels() -> None:
-    om_record = OmWeatherRecord(
-        city_id=1,
-        recorded_at=datetime(2026, 1, 1, 12, 0),
-        observed_at_local=datetime(2026, 1, 1, 13, 0),
-        timezone="Europe/Berlin",
-        temperature_c=10.0,
-    )
-    assert _chart_time_labels(om_record) == ("2026-01-01 13:00", "2026-01-01 12:00")
-
-    om_record_no_local = OmWeatherRecord(
-        city_id=1,
-        recorded_at=datetime(2026, 1, 1, 12, 0),
-        temperature_c=10.0,
-    )
-    assert _chart_time_labels(om_record_no_local) == (None, "2026-01-01 12:00")
+    assert charts_response.status_code == 200
+    assert b"om-temperatureChart" in charts_response.data
+    assert b"om-pressureChart" in charts_response.data
+    assert b"om-snowChart" in charts_response.data
 
 
 def test_fetch_weather_tools_by_coordinates(

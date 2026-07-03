@@ -386,7 +386,9 @@ def _optional_str(value: Any) -> str | None:
     return text or None
 
 
-OM_WEATHER_DEMO_HISTORY_COUNT = 51
+OM_WEATHER_DEMO_HISTORY_COUNT = 510
+OWM_WEATHER_DEMO_HISTORY_COUNT = 510
+DEMO_HISTORY_MAX_COUNT = 5000
 
 
 def seed_om_weather_demo_history(
@@ -417,6 +419,40 @@ def seed_om_weather_demo_history(
         )
     db.session.commit()
     return ("success", f"Added {count} Open-Meteo demo records for {city.display_name}.")
+
+
+def seed_owm_weather_demo_history(
+    city_name: str = "Berlin",
+    country: str = "Germany",
+    count: int = OWM_WEATHER_DEMO_HISTORY_COUNT,
+) -> tuple[str, str]:
+    """Create synthetic OpenWeatherMap records for pagination and demo testing."""
+    city = City.query.filter_by(name=city_name, country=country).first()
+    if city is None:
+        return ("error", f"City {city_name!r}, {country!r} not found.")
+
+    base_time = datetime(2026, 1, 1)
+    for index in range(count):
+        observed_at = base_time + timedelta(hours=index)
+        db.session.add(
+            OwmWeatherRecord(
+                city_id=city.id,
+                recorded_at=observed_at,
+                observed_at=observed_at,
+                timezone_offset_sec=0,
+                temperature_c=float(index),
+                feels_like_c=float(index) - 1.0,
+                humidity_percent=50.0,
+                pressure_mmhg=760.0,
+                wind_speed_ms=2.0,
+                weather_id=800,
+                weather_main="Clear",
+                weather_description="clear sky",
+                cloudiness_percent=10.0,
+            )
+        )
+    db.session.commit()
+    return ("success", f"Added {count} OpenWeatherMap demo records for {city.display_name}.")
 
 
 def clear_om_weather_records() -> tuple[str, str]:

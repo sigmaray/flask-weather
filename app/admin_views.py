@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from flask import flash, redirect, request, url_for
+from flask import flash, jsonify, redirect, request, url_for
 from flask_admin import expose
 from flask_admin.model.helpers import get_mdict_item_or_list
 from flask_login import current_user
@@ -18,50 +18,7 @@ from app.services.geocoding import GeocodingError
 from app.services.weather import ensure_city_coordinates
 from app.services.weather_codes import owm_weather_emoji, weather_code_emoji, weather_code_label
 
-_CHART_TIME_FMT = "%Y-%m-%d %H:%M"
 _WEATHER_HISTORY_PAGE_SIZE = 50
-
-
-def _chart_time_labels(record: Any) -> tuple[str | None, str]:
-    utc_str = record.observed_at_utc.strftime(_CHART_TIME_FMT)
-    local_dt = getattr(record, "observed_at_local", None)
-    if local_dt is None:
-        return None, utc_str
-    return local_dt.strftime(_CHART_TIME_FMT), utc_str
-
-
-def _chart_time_fields(records: list[Any]) -> dict[str, list[str | None]]:
-    if not records:
-        return {"labels_local": [], "labels_utc": []}
-    local_labels, utc_labels = zip(*[_chart_time_labels(r) for r in records], strict=True)
-    return {
-        "labels_local": list(local_labels),
-        "labels_utc": list(utc_labels),
-    }
-
-
-def _build_open_meteo_chart_data(records: list[Any]) -> dict[str, Any]:
-    chronological = list(reversed(records))
-    return {
-        **_chart_time_fields(chronological),
-        "temperatures": [r.temperature_c for r in chronological],
-        "humidity": [r.humidity_percent for r in chronological],
-        "wind": [r.wind_speed_ms for r in chronological],
-        "snow_depth": [r.snow_depth_m for r in chronological],
-        "pressure": [r.pressure_mmhg for r in chronological],
-    }
-
-
-def _build_openweathermap_chart_data(records: list[Any]) -> dict[str, Any]:
-    chronological = list(reversed(records))
-    return {
-        **_chart_time_fields(chronological),
-        "temperatures": [r.temperature_c for r in chronological],
-        "humidity": [r.humidity_percent for r in chronological],
-        "wind": [r.wind_speed_ms for r in chronological],
-        "pressure": [r.pressure_mmhg for r in chronological],
-        "cloudiness": [r.cloudiness_percent for r in chronological],
-    }
 
 
 def _weather_history_page_number(arg_name: str) -> int:
@@ -92,6 +49,10 @@ def _city_weather_context(city: City) -> dict[str, Any]:
     if active_tab not in ("owm", "om"):
         active_tab = "owm"
 
+    active_view = request.args.get("view", "table")
+    if active_view not in ("table", "charts"):
+        active_view = "table"
+
     om_records = om_pagination.items
     owm_records = owm_pagination.items
 
@@ -101,10 +62,9 @@ def _city_weather_context(city: City) -> dict[str, Any]:
         "om_pagination": om_pagination,
         "owm_records": owm_records,
         "owm_pagination": owm_pagination,
-        "om_chart_data_json": json.dumps(_build_open_meteo_chart_data(om_records)),
-        "owm_chart_data_json": json.dumps(_build_openweathermap_chart_data(owm_records)),
         "default_interval": AppSettings.get_singleton().default_check_interval_minutes,
         "active_tab": active_tab,
+        "active_view": active_view,
     }
 
 
@@ -322,6 +282,31 @@ class CityAdmin(SecureModelView):
             flash(f"Failed to fetch weather: {exc}", "danger")
 
         return redirect(self.get_url(".details_view", id=city_id))
+
+    @expose("/chart-data/")
+    def chart_data(self) -> Any:
+        from app.services.city_charts import get_city_chart_data
+
+        city_id = get_mdict_item_or_list(request.args, "id")
+        if city_id is None:
+            return jsonify({"error": "City not found."}), 404
+
+        city = self.get_one(city_id)
+        if city is None:
+            return jsonify({"error": "City not found."}), 404
+
+        source = request.args.get("source", "om")
+        try:
+            payload = get_city_chart_data(
+                int(city.id),
+                source,
+                end=request.args.get("end"),
+                hours=request.args.get("hours"),
+            )
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+
+        return jsonify(payload)
 
 
 def _weather_record_city_link(_view: Any, _context: Any, model: Any, _name: str) -> Markup:
@@ -557,7 +542,11 @@ class ToolsAdmin(SecureBaseView):
 
     @expose("/seed-om-demo-history/", methods=["POST"])
     def seed_om_demo_history(self) -> Response:
-        from app.services.weather import OM_WEATHER_DEMO_HISTORY_COUNT, seed_om_weather_demo_history
+        from app.services.weather import (
+            DEMO_HISTORY_MAX_COUNT,
+            OM_WEATHER_DEMO_HISTORY_COUNT,
+            seed_om_weather_demo_history,
+        )
 
         count_raw = request.form.get("count", str(OM_WEATHER_DEMO_HISTORY_COUNT))
         try:
@@ -566,8 +555,11 @@ class ToolsAdmin(SecureBaseView):
             flash("Invalid demo history record count.", "error")
             return redirect(url_for(".index"))
 
-        if count < 1 or count > 500:
-            flash("Demo history record count must be between 1 and 500.", "error")
+        if count < 1 or count > DEMO_HISTORY_MAX_COUNT:
+            flash(
+                f"Demo history record count must be between 1 and {DEMO_HISTORY_MAX_COUNT}.",
+                "error",
+            )
             return redirect(url_for(".index"))
 
         category, message = seed_om_weather_demo_history(count=count)
@@ -579,6 +571,32 @@ class ToolsAdmin(SecureBaseView):
         from app.services.weather import clear_owm_weather_records
 
         category, message = clear_owm_weather_records()
+        flash(message, category)
+        return redirect(url_for(".index"))
+
+    @expose("/seed-owm-demo-history/", methods=["POST"])
+    def seed_owm_demo_history(self) -> Response:
+        from app.services.weather import (
+            DEMO_HISTORY_MAX_COUNT,
+            OWM_WEATHER_DEMO_HISTORY_COUNT,
+            seed_owm_weather_demo_history,
+        )
+
+        count_raw = request.form.get("count", str(OWM_WEATHER_DEMO_HISTORY_COUNT))
+        try:
+            count = int(count_raw)
+        except (TypeError, ValueError):
+            flash("Invalid demo history record count.", "error")
+            return redirect(url_for(".index"))
+
+        if count < 1 or count > DEMO_HISTORY_MAX_COUNT:
+            flash(
+                f"Demo history record count must be between 1 and {DEMO_HISTORY_MAX_COUNT}.",
+                "error",
+            )
+            return redirect(url_for(".index"))
+
+        category, message = seed_owm_weather_demo_history(count=count)
         flash(message, category)
         return redirect(url_for(".index"))
 

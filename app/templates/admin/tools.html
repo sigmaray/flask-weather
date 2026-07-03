@@ -1,5 +1,21 @@
 {% extends 'admin/master.html' %}
 
+{% block head %}
+{{ super() }}
+<style>
+    .tools-action-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .tools-action-group form {
+        margin: 0;
+    }
+</style>
+{% endblock %}
+
 {% block body %}
 <div class="row">
     <div class="col-12">
@@ -15,31 +31,39 @@
                     OpenWeatherMap records: <strong>{{ owm_weather_records_count }}</strong>.
                 </p>
 
-                <form method="post" action="{{ url_for('.fetch_weather') }}" class="d-inline">
-                    <button type="submit" class="btn btn-primary mr-2">
-                        Fetch due cities
-                    </button>
-                </form>
+                <div class="tools-action-group">
+                    <form method="post" action="{{ url_for('.fetch_weather') }}">
+                        <button type="submit" class="btn btn-primary">
+                            Fetch due cities
+                        </button>
+                    </form>
 
-                <form method="post" action="{{ url_for('.clear_om_weather') }}" class="d-inline"
-                      onsubmit="return confirm('Delete all Open-Meteo weather records from the database?');">
-                    <button type="submit" class="btn btn-danger mr-2">
-                        Clear Open-Meteo
-                    </button>
-                </form>
+                    <form method="post" action="{{ url_for('.clear_om_weather') }}"
+                          onsubmit="return confirm('Delete all Open-Meteo weather records from the database?');">
+                        <button type="submit" class="btn btn-danger">
+                            Clear Open-Meteo
+                        </button>
+                    </form>
 
-                <form method="post" action="{{ url_for('.seed_om_demo_history') }}" class="d-inline">
-                    <button type="submit" class="btn btn-outline-secondary mr-2">
-                        Seed demo Open-Meteo history
-                    </button>
-                </form>
+                    <form method="post" action="{{ url_for('.seed_om_demo_history') }}">
+                        <button type="submit" class="btn btn-outline-secondary">
+                            Seed demo Open-Meteo history
+                        </button>
+                    </form>
 
-                <form method="post" action="{{ url_for('.clear_owm_weather') }}" class="d-inline"
-                      onsubmit="return confirm('Delete all OpenWeatherMap weather records from the database?');">
-                    <button type="submit" class="btn btn-danger">
-                        Clear OpenWeatherMap
-                    </button>
-                </form>
+                    <form method="post" action="{{ url_for('.clear_owm_weather') }}"
+                          onsubmit="return confirm('Delete all OpenWeatherMap weather records from the database?');">
+                        <button type="submit" class="btn btn-danger">
+                            Clear OpenWeatherMap
+                        </button>
+                    </form>
+
+                    <form method="post" action="{{ url_for('.seed_owm_demo_history') }}">
+                        <button type="submit" class="btn btn-outline-secondary">
+                            Seed demo OpenWeatherMap history
+                        </button>
+                    </form>
+                </div>
             </div>
             <div class="card-footer text-muted small">
                 Equivalent to the CLI commands
@@ -62,18 +86,20 @@
                     Cities in database: <strong>{{ cities_count }}</strong>.
                 </p>
 
-                <form method="post" action="{{ url_for('.seed_cities') }}" class="d-inline">
-                    <button type="submit" class="btn btn-primary mr-2">
-                        Seed test cities
-                    </button>
-                </form>
+                <div class="tools-action-group">
+                    <form method="post" action="{{ url_for('.seed_cities') }}">
+                        <button type="submit" class="btn btn-primary">
+                            Seed test cities
+                        </button>
+                    </form>
 
-                <form method="post" action="{{ url_for('.clear_cities') }}" class="d-inline"
-                      onsubmit="return confirm('Delete all cities and their weather records from the database?');">
-                    <button type="submit" class="btn btn-danger">
-                        Clear cities
-                    </button>
-                </form>
+                    <form method="post" action="{{ url_for('.clear_cities') }}"
+                          onsubmit="return confirm('Delete all cities and their weather records from the database?');">
+                        <button type="submit" class="btn btn-danger">
+                            Clear cities
+                        </button>
+                    </form>
+                </div>
             </div>
             <div class="card-footer text-muted small">
                 Equivalent to the CLI command <code>flask cities-seed</code>.
@@ -91,18 +117,20 @@
                     Current users: <strong>{{ users_count }}</strong>.
                 </p>
 
-                <form method="post" action="{{ url_for('.seed_users') }}" class="d-inline">
-                    <button type="submit" class="btn btn-primary mr-2">
-                        Seed test user
-                    </button>
-                </form>
+                <div class="tools-action-group">
+                    <form method="post" action="{{ url_for('.seed_users') }}">
+                        <button type="submit" class="btn btn-primary">
+                            Seed test user
+                        </button>
+                    </form>
 
-                <form method="post" action="{{ url_for('.clear_users') }}" class="d-inline"
-                      onsubmit="return confirm('Delete all users from the database?');">
-                    <button type="submit" class="btn btn-danger">
-                        Clear users
-                    </button>
-                </form>
+                    <form method="post" action="{{ url_for('.clear_users') }}"
+                          onsubmit="return confirm('Delete all users from the database?');">
+                        <button type="submit" class="btn btn-danger">
+                            Clear users
+                        </button>
+                    </form>
+                </div>
             </div>
             <div class="card-footer text-muted small">
                 Equivalent to the CLI commands <code>flask users-seed</code>
