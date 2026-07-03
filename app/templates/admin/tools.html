@@ -28,6 +28,12 @@
                     </button>
                 </form>
 
+                <form method="post" action="{{ url_for('.seed_om_demo_history') }}" class="d-inline">
+                    <button type="submit" class="btn btn-outline-secondary mr-2">
+                        Seed demo Open-Meteo history
+                    </button>
+                </form>
+
                 <form method="post" action="{{ url_for('.clear_owm_weather') }}" class="d-inline"
                       onsubmit="return confirm('Delete all OpenWeatherMap weather records from the database?');">
                     <button type="submit" class="btn btn-danger">

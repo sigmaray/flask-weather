@@ -59,6 +59,41 @@ export async function readOmWeatherRecordsCount(page: Page): Promise<string> {
   return readWeatherFetchStat(page, "Open-Meteo records");
 }
 
+export async function clearOmWeatherRecords(page: Page): Promise<void> {
+  await page.goto("/admin/tools/");
+  if ((await readOmWeatherRecordsCount(page)) === "0") {
+    return;
+  }
+
+  acceptNextConfirm(page);
+  await page.getByRole("button", { name: "Clear Open-Meteo" }).click();
+  await expectFlash(
+    page,
+    /Deleted \d+ Open-Meteo weather record\(s\)\.|No Open-Meteo weather records to delete\./,
+  );
+}
+
+export async function seedOmWeatherDemoHistory(
+  page: Page,
+  count = 51,
+): Promise<void> {
+  await page.goto("/admin/tools/");
+  await page.evaluate((recordCount) => {
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/admin/tools/seed-om-demo-history/";
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "count";
+    input.value = String(recordCount);
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+  }, count);
+  await expect(page).toHaveURL(/\/admin\/tools/);
+  await expectFlash(page, new RegExp(`Added ${count} Open-Meteo demo records for Berlin`));
+}
+
 export async function readOwmWeatherRecordsCount(page: Page): Promise<string> {
   return readWeatherFetchStat(page, "OpenWeatherMap records");
 }

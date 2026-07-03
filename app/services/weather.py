@@ -386,6 +386,39 @@ def _optional_str(value: Any) -> str | None:
     return text or None
 
 
+OM_WEATHER_DEMO_HISTORY_COUNT = 51
+
+
+def seed_om_weather_demo_history(
+    city_name: str = "Berlin",
+    country: str = "Germany",
+    count: int = OM_WEATHER_DEMO_HISTORY_COUNT,
+) -> tuple[str, str]:
+    """Create synthetic Open-Meteo records for pagination and demo testing."""
+    city = City.query.filter_by(name=city_name, country=country).first()
+    if city is None:
+        return ("error", f"City {city_name!r}, {country!r} not found.")
+
+    base_time = datetime(2026, 1, 1)
+    for index in range(count):
+        observed_at = base_time + timedelta(hours=index)
+        db.session.add(
+            OmWeatherRecord(
+                city_id=city.id,
+                recorded_at=observed_at,
+                observed_at_local=observed_at,
+                timezone="UTC",
+                temperature_c=float(index),
+                humidity_percent=50.0,
+                pressure_mmhg=760.0,
+                wind_speed_ms=2.0,
+                weather_code=0,
+            )
+        )
+    db.session.commit()
+    return ("success", f"Added {count} Open-Meteo demo records for {city.display_name}.")
+
+
 def clear_om_weather_records() -> tuple[str, str]:
     """Delete all Open-Meteo weather records. Returns (flash category, message)."""
     count = OmWeatherRecord.query.count()

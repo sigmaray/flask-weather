@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from flask.testing import FlaskClient
@@ -230,6 +230,43 @@ def test_city_detail_with_records(auth_client: FlaskClient) -> None:
     assert b'"labels_local": ["2026-01-01 13:00"]' in response.data
     assert b'"labels_utc": ["2026-01-01 12:00"]' in response.data
 
+
+def test_city_detail_weather_history_pagination(auth_client: FlaskClient) -> None:
+    with auth_client.application.app_context():
+        city = City(name="Paginated", country="Testland")
+        db.session.add(city)
+        db.session.flush()
+        for hour in range(51):
+            observed_at = datetime(2026, 1, 1) + timedelta(hours=hour)
+            db.session.add(
+                OmWeatherRecord(
+                    city_id=city.id,
+                    recorded_at=observed_at,
+                    observed_at_local=observed_at,
+                    timezone="UTC",
+                    temperature_c=float(hour),
+                    weather_code=0,
+                )
+            )
+        db.session.commit()
+        city_id = city.id
+
+    page1 = auth_client.get(f"/admin/admin_cities/details/?id={city_id}&tab=om")
+    assert page1.status_code == 200
+    assert page1.data.count(b'<tr class="weather-history-row"') == 50
+    assert b"Page 1 of 2" in page1.data
+    assert "1–50 of 51 records".encode() in page1.data
+
+    page2 = auth_client.get(
+        f"/admin/admin_cities/details/?id={city_id}&tab=om&om_page=2"
+    )
+    assert page2.status_code == 200
+    assert page2.data.count(b'<tr class="weather-history-row"') == 1
+    assert b"Page 2 of 2" in page2.data
+    assert "51–51 of 51 records".encode() in page2.data
+    assert b"0.00" in page2.data
+    assert b'"temperatures": [0.0]' in page2.data
+    assert b'"temperatures": [1.0' in page1.data
 
 def test_chart_time_labels() -> None:
     om_record = OmWeatherRecord(

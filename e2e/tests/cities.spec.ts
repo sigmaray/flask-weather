@@ -3,11 +3,13 @@ import { test, expect } from "@playwright/test";
 import { login } from "./support/auth";
 import {
   acceptNextConfirm,
+  clearOmWeatherRecords,
   ensureTestCitiesSeeded,
   expectFlash,
   openCityDetails,
   openCreateCityForm,
   readOmWeatherRecordsCount,
+  seedOmWeatherDemoHistory,
 } from "./support/helpers";
 
 test.describe.configure({ mode: "serial" });
@@ -118,5 +120,55 @@ test.describe("Cities", () => {
     await page.getByRole("tab", { name: "Open-Meteo", exact: true }).click();
     await expect(historyRows).toHaveCount(recordsBefore + 1);
     await expect(page.locator("#om-temperatureChart")).toBeVisible();
+  });
+
+  test("paginates Open-Meteo weather history and charts on city detail", async ({ page }) => {
+    await clearOmWeatherRecords(page);
+    await seedOmWeatherDemoHistory(page);
+
+    await openCityDetails(page, "Berlin");
+    await page.getByRole("tab", { name: "Open-Meteo", exact: true }).click();
+
+    const omPanel = page.locator("#omPanel");
+    const historyRows = omPanel.locator(".weather-history-table tbody tr");
+    const pagination = omPanel.getByRole("navigation", {
+      name: "Weather history pagination",
+    });
+
+    await expect(historyRows).toHaveCount(50);
+    await expect(pagination).toHaveCount(2);
+    await expect(omPanel.getByText("1–50 of 51 records").first()).toBeVisible();
+    await expect(omPanel.getByText("Page 1 of 2").first()).toBeVisible();
+    await expect(page.locator("#om-temperatureChart")).toBeVisible();
+
+    await pagination.getByRole("link", { name: "Next" }).first().click();
+
+    await expect(page).toHaveURL(/tab=om/);
+    await expect(page).toHaveURL(/om_page=2/);
+    await expect(historyRows).toHaveCount(1);
+    await expect(omPanel.getByText("51–51 of 51 records").first()).toBeVisible();
+    await expect(omPanel.getByText("Page 2 of 2").first()).toBeVisible();
+    await expect(historyRows.getByRole("cell", { name: "0.00", exact: true })).toBeVisible();
+    await expect(page.locator("#om-temperatureChart")).toBeVisible();
+
+    await pagination.getByRole("link", { name: "Previous" }).first().click();
+
+    await expect(page).toHaveURL(/om_page=1/);
+    await expect(historyRows).toHaveCount(50);
+    await expect(omPanel.getByText("1–50 of 51 records").first()).toBeVisible();
+  });
+
+  test("hides weather history pagination when records fit on one page", async ({ page }) => {
+    await clearOmWeatherRecords(page);
+    await seedOmWeatherDemoHistory(page, 1);
+
+    await openCityDetails(page, "Berlin");
+    await page.getByRole("tab", { name: "Open-Meteo", exact: true }).click();
+
+    const omPanel = page.locator("#omPanel");
+    await expect(omPanel.locator(".weather-history-table tbody tr")).toHaveCount(1);
+    await expect(
+      omPanel.getByRole("navigation", { name: "Weather history pagination" }),
+    ).toHaveCount(0);
   });
 });

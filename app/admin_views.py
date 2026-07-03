@@ -13,12 +13,13 @@ from wtforms import PasswordField, validators
 
 from app.admin_auth import SecureBaseView, SecureModelView
 from app.extensions import db
-from app.models import AppSettings, City, OwmWeatherRecord
+from app.models import AppSettings, City, OmWeatherRecord, OwmWeatherRecord
 from app.services.geocoding import GeocodingError
 from app.services.weather import ensure_city_coordinates
 from app.services.weather_codes import owm_weather_emoji, weather_code_emoji, weather_code_label
 
 _CHART_TIME_FMT = "%Y-%m-%d %H:%M"
+_WEATHER_HISTORY_PAGE_SIZE = 50
 
 
 def _chart_time_labels(record: Any) -> tuple[str | None, str]:
@@ -63,16 +64,47 @@ def _build_openweathermap_chart_data(records: list[Any]) -> dict[str, Any]:
     }
 
 
+def _weather_history_page_number(arg_name: str) -> int:
+    raw = request.args.get(arg_name, "1")
+    try:
+        page = int(raw)
+    except (TypeError, ValueError):
+        return 1
+    return max(1, page)
+
+
 def _city_weather_context(city: City) -> dict[str, Any]:
-    om_records = list(city.weather_records)[:100]
-    owm_records = list(city.owm_weather_records)[:100]
+    om_page = _weather_history_page_number("om_page")
+    owm_page = _weather_history_page_number("owm_page")
+
+    om_pagination = (
+        OmWeatherRecord.query.filter_by(city_id=city.id)
+        .order_by(OmWeatherRecord.recorded_at.desc())
+        .paginate(page=om_page, per_page=_WEATHER_HISTORY_PAGE_SIZE, error_out=False)
+    )
+    owm_pagination = (
+        OwmWeatherRecord.query.filter_by(city_id=city.id)
+        .order_by(OwmWeatherRecord.recorded_at.desc())
+        .paginate(page=owm_page, per_page=_WEATHER_HISTORY_PAGE_SIZE, error_out=False)
+    )
+
+    active_tab = request.args.get("tab", "owm")
+    if active_tab not in ("owm", "om"):
+        active_tab = "owm"
+
+    om_records = om_pagination.items
+    owm_records = owm_pagination.items
+
     return {
         "city": city,
         "om_records": om_records,
+        "om_pagination": om_pagination,
         "owm_records": owm_records,
+        "owm_pagination": owm_pagination,
         "om_chart_data_json": json.dumps(_build_open_meteo_chart_data(om_records)),
         "owm_chart_data_json": json.dumps(_build_openweathermap_chart_data(owm_records)),
         "default_interval": AppSettings.get_singleton().default_check_interval_minutes,
+        "active_tab": active_tab,
     }
 
 
@@ -520,6 +552,25 @@ class ToolsAdmin(SecureBaseView):
         from app.services.weather import clear_om_weather_records
 
         category, message = clear_om_weather_records()
+        flash(message, category)
+        return redirect(url_for(".index"))
+
+    @expose("/seed-om-demo-history/", methods=["POST"])
+    def seed_om_demo_history(self) -> Response:
+        from app.services.weather import OM_WEATHER_DEMO_HISTORY_COUNT, seed_om_weather_demo_history
+
+        count_raw = request.form.get("count", str(OM_WEATHER_DEMO_HISTORY_COUNT))
+        try:
+            count = int(count_raw)
+        except (TypeError, ValueError):
+            flash("Invalid demo history record count.", "error")
+            return redirect(url_for(".index"))
+
+        if count < 1 or count > 500:
+            flash("Demo history record count must be between 1 and 500.", "error")
+            return redirect(url_for(".index"))
+
+        category, message = seed_om_weather_demo_history(count=count)
         flash(message, category)
         return redirect(url_for(".index"))
 

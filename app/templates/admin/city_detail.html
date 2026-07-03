@@ -18,6 +18,57 @@
 </thead>
 {% endmacro %}
 
+{% macro weather_history_pagination(pagination, page_param, tab_name) %}
+{% if pagination.pages > 1 %}
+{% set range_start = (pagination.page - 1) * pagination.per_page + 1 %}
+{% set range_end = [pagination.page * pagination.per_page, pagination.total] | min %}
+<nav class="d-flex justify-content-between align-items-center mt-2 mb-3" aria-label="Weather history pagination">
+    <p class="text-muted small mb-0">
+        {{ range_start }}–{{ range_end }} of {{ pagination.total }} records
+    </p>
+    <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            {% if page_param == 'owm_page' %}
+            <a class="page-link"
+               href="{{ url_for('.details_view', id=city.id, tab=tab_name, owm_page=pagination.page - 1, om_page=om_pagination.page) }}"
+               tabindex="{% if not pagination.has_prev %}-1{% else %}0{% endif %}"
+               aria-disabled="{% if not pagination.has_prev %}true{% else %}false{% endif %}">
+                Previous
+            </a>
+            {% else %}
+            <a class="page-link"
+               href="{{ url_for('.details_view', id=city.id, tab=tab_name, om_page=pagination.page - 1, owm_page=owm_pagination.page) }}"
+               tabindex="{% if not pagination.has_prev %}-1{% else %}0{% endif %}"
+               aria-disabled="{% if not pagination.has_prev %}true{% else %}false{% endif %}">
+                Previous
+            </a>
+            {% endif %}
+        </li>
+        <li class="page-item disabled">
+            <span class="page-link">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+        </li>
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            {% if page_param == 'owm_page' %}
+            <a class="page-link"
+               href="{{ url_for('.details_view', id=city.id, tab=tab_name, owm_page=pagination.page + 1, om_page=om_pagination.page) }}"
+               tabindex="{% if not pagination.has_next %}-1{% else %}0{% endif %}"
+               aria-disabled="{% if not pagination.has_next %}true{% else %}false{% endif %}">
+                Next
+            </a>
+            {% else %}
+            <a class="page-link"
+               href="{{ url_for('.details_view', id=city.id, tab=tab_name, om_page=pagination.page + 1, owm_page=owm_pagination.page) }}"
+               tabindex="{% if not pagination.has_next %}-1{% else %}0{% endif %}"
+               aria-disabled="{% if not pagination.has_next %}true{% else %}false{% endif %}">
+                Next
+            </a>
+            {% endif %}
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endmacro %}
+
 {% block head %}
 {{ super() }}
 <style>
@@ -59,19 +110,20 @@
 
 <ul class="nav nav-tabs weather-source-tabs" id="weatherSourceTabs" role="tablist">
     <li class="nav-item">
-        <a class="nav-link active" id="owm-tab" data-toggle="tab" href="#owmPanel" role="tab"
-           aria-controls="owmPanel" aria-selected="true">OpenWeatherMap</a>
+        <a class="nav-link {% if active_tab == 'owm' %}active{% endif %}" id="owm-tab" data-toggle="tab" href="#owmPanel" role="tab"
+           aria-controls="owmPanel" aria-selected="{{ 'true' if active_tab == 'owm' else 'false' }}">OpenWeatherMap</a>
     </li>
     <li class="nav-item">
-        <a class="nav-link" id="om-tab" data-toggle="tab" href="#omPanel" role="tab"
-           aria-controls="omPanel" aria-selected="false">Open-Meteo</a>
+        <a class="nav-link {% if active_tab == 'om' %}active{% endif %}" id="om-tab" data-toggle="tab" href="#omPanel" role="tab"
+           aria-controls="omPanel" aria-selected="{{ 'true' if active_tab == 'om' else 'false' }}">Open-Meteo</a>
     </li>
 </ul>
 
 <div class="tab-content pt-3" id="weatherSourceTabContent">
-    <div class="tab-pane fade show active" id="owmPanel" role="tabpanel" aria-labelledby="owm-tab">
-        {% if owm_records %}
+    <div class="tab-pane fade {% if active_tab == 'owm' %}show active{% endif %}" id="owmPanel" role="tabpanel" aria-labelledby="owm-tab">
+        {% if owm_pagination.total %}
         <h2 class="mt-2">History</h2>
+        {{ weather_history_pagination(owm_pagination, 'owm_page', 'owm') }}
         <div class="table-responsive">
         <table class="table table-sm table-striped weather-history-table">
             {{ weather_history_headers() }}
@@ -98,6 +150,7 @@
             </tbody>
         </table>
         </div>
+        {{ weather_history_pagination(owm_pagination, 'owm_page', 'owm') }}
 
         <div class="chart-container mt-4">
             <canvas id="owm-temperatureChart"></canvas>
@@ -119,9 +172,10 @@
         {% endif %}
     </div>
 
-    <div class="tab-pane fade" id="omPanel" role="tabpanel" aria-labelledby="om-tab">
-        {% if om_records %}
+    <div class="tab-pane fade {% if active_tab == 'om' %}show active{% endif %}" id="omPanel" role="tabpanel" aria-labelledby="om-tab">
+        {% if om_pagination.total %}
         <h2 class="mt-2">History</h2>
+        {{ weather_history_pagination(om_pagination, 'om_page', 'om') }}
         <div class="table-responsive">
         <table class="table table-sm table-striped weather-history-table">
             {{ weather_history_headers() }}
@@ -157,6 +211,7 @@
             </tbody>
         </table>
         </div>
+        {{ weather_history_pagination(om_pagination, 'om_page', 'om') }}
 
         <div class="chart-container mt-4">
             <canvas id="om-temperatureChart"></canvas>
@@ -183,7 +238,7 @@
 {% endblock %}
 
 {% block tail %}
-{% if owm_records or om_records %}
+{% if owm_pagination.total or om_pagination.total %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 document.querySelectorAll('.weather-history-row').forEach((row) => {
@@ -263,7 +318,7 @@ function makeChart(canvasId, label, data, color) {
     }));
 }
 
-{% if owm_records %}
+{% if owm_pagination.total %}
 const owmChartData = {{ owm_chart_data_json | safe }};
 makeChart('owm-temperatureChart', 'Temperature °C', { labels_local: owmChartData.labels_local, labels_utc: owmChartData.labels_utc, values: owmChartData.temperatures }, '#e74c3c');
 makeChart('owm-humidityChart', 'Humidity %', { labels_local: owmChartData.labels_local, labels_utc: owmChartData.labels_utc, values: owmChartData.humidity }, '#3498db');
@@ -272,7 +327,7 @@ makeChart('owm-windChart', 'Wind m/s', { labels_local: owmChartData.labels_local
 makeChart('owm-cloudinessChart', 'Cloudiness %', { labels_local: owmChartData.labels_local, labels_utc: owmChartData.labels_utc, values: owmChartData.cloudiness }, '#9b59b6');
 {% endif %}
 
-{% if om_records %}
+{% if om_pagination.total %}
 const omChartData = {{ om_chart_data_json | safe }};
 makeChart('om-temperatureChart', 'Temperature °C', { labels_local: omChartData.labels_local, labels_utc: omChartData.labels_utc, values: omChartData.temperatures }, '#e74c3c');
 makeChart('om-humidityChart', 'Humidity %', { labels_local: omChartData.labels_local, labels_utc: omChartData.labels_utc, values: omChartData.humidity }, '#3498db');
