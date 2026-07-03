@@ -212,6 +212,56 @@ def test_trigger_test_error_tools_requires_auth(client: FlaskClient) -> None:
     assert "/auth/login" in response.location
 
 
+def test_run_sql_tools_requires_auth(client: FlaskClient) -> None:
+    response = client.post(
+        "/admin/tools/run-sql/",
+        json={"sql_query": "SELECT 1"},
+    )
+    assert response.status_code == 302
+    assert "/auth/login" in response.location
+
+
+def test_run_sql_api_select(auth_client: FlaskClient, app) -> None:
+    with app.app_context():
+        db.session.add(City(name="Berlin", country="Germany"))
+        db.session.commit()
+
+    response = auth_client.post(
+        "/admin/tools/run-sql/",
+        json={"sql_query": "SELECT name, country FROM cities WHERE name = 'Berlin'"},
+    )
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data is not None
+    assert data["ok"] is True
+    assert data["columns"] == ["name", "country"]
+    assert data["rows"] == [["Berlin", "Germany"]]
+
+
+def test_run_sql_api_shows_error(auth_client: FlaskClient) -> None:
+    response = auth_client.post(
+        "/admin/tools/run-sql/",
+        json={"sql_query": "SELECT FROM broken_table"},
+    )
+    assert response.status_code == 400
+    data = response.get_json()
+    assert data is not None
+    assert data["ok"] is False
+    assert data["error"]
+
+
+def test_run_sql_api_rejects_empty_query(auth_client: FlaskClient) -> None:
+    response = auth_client.post(
+        "/admin/tools/run-sql/",
+        json={"sql_query": "   "},
+    )
+    assert response.status_code == 400
+    data = response.get_json()
+    assert data is not None
+    assert data["ok"] is False
+    assert data["error"] == "SQL query cannot be empty."
+
+
 def test_city_detail_with_records(auth_client: FlaskClient) -> None:
     with auth_client.application.app_context():
         city = City(name="Berlin", country="Germany")

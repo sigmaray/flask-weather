@@ -496,17 +496,35 @@ class AppSettingsAdmin(SecureModelView):
 
 
 class ToolsAdmin(SecureBaseView):
-    @expose("/")
-    def index(self) -> Any:
+    def _tools_context(self, **extra: Any) -> dict[str, Any]:
         from app.models import City, OmWeatherRecord, User
 
-        return self.render(
-            "admin/tools.html",
-            cities_count=City.query.count(),
-            om_weather_records_count=OmWeatherRecord.query.count(),
-            owm_weather_records_count=OwmWeatherRecord.query.count(),
-            users_count=User.query.count(),
-        )
+        return {
+            "cities_count": City.query.count(),
+            "om_weather_records_count": OmWeatherRecord.query.count(),
+            "owm_weather_records_count": OwmWeatherRecord.query.count(),
+            "users_count": User.query.count(),
+            **extra,
+        }
+
+    @expose("/")
+    def index(self) -> Any:
+        return self.render("admin/tools.html", **self._tools_context())
+
+    @expose("/run-sql/", methods=["POST"])
+    def run_sql(self) -> Any:
+        from app.services.sql_console import SqlConsoleResult, execute_sql_query, sql_result_to_dict
+
+        payload = request.get_json(silent=True) or {}
+        sql_query = str(payload.get("sql_query") or request.form.get("sql_query", ""))
+
+        if not sql_query.strip():
+            result = SqlConsoleResult(ok=False, error="SQL query cannot be empty.")
+            return jsonify(sql_result_to_dict(result)), 400
+
+        result = execute_sql_query(sql_query)
+        status = 200 if result.ok else 400
+        return jsonify(sql_result_to_dict(result)), status
 
     @expose("/fetch-weather/", methods=["POST"])
     def fetch_weather(self) -> Response:

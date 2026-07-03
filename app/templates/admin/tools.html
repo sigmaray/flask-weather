@@ -13,6 +13,16 @@
     .tools-action-group form {
         margin: 0;
     }
+
+    .sql-console textarea {
+        font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+            "Courier New", monospace;
+        min-height: 8rem;
+    }
+
+    .sql-console-results {
+        overflow-x: auto;
+    }
 </style>
 {% endblock %}
 
@@ -128,6 +138,43 @@
             </div>
         </div>
 
+        <div class="card mb-4 sql-console">
+            <div class="card-header">SQL console</div>
+            <div class="card-body">
+                <p class="card-text">
+                    Run a single SQL statement against the application database and inspect
+                    the result below.
+                </p>
+
+                <form
+                    id="sql-console-form"
+                    method="post"
+                    action="{{ url_for('.run_sql') }}"
+                    data-endpoint="{{ url_for('.run_sql') }}"
+                >
+                    <div class="form-group">
+                        <label for="sql_query">SQL query</label>
+                        <textarea
+                            id="sql_query"
+                            name="sql_query"
+                            class="form-control"
+                            rows="6"
+                            spellcheck="false"
+                            data-testid="sql-query-input"
+                        ></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary" data-testid="sql-run-button">
+                        Run SQL
+                    </button>
+                </form>
+
+                <div id="sql-console-output" class="mt-4"></div>
+            </div>
+            <div class="card-footer text-muted small">
+                Read-only <code>SELECT</code> queries are safest. Write statements affect live data.
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-header">User seeding</div>
             <div class="card-body">
@@ -161,4 +208,111 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block tail %}
+{{ super() }}
+<script>
+(function () {
+    const form = document.getElementById("sql-console-form");
+    const output = document.getElementById("sql-console-output");
+    const button = form.querySelector('[data-testid="sql-run-button"]');
+    const endpoint = form.dataset.endpoint;
+
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function renderResult(data) {
+        output.innerHTML = "";
+
+        if (!data.ok) {
+            output.innerHTML =
+                `<pre class="alert alert-danger mb-0" data-testid="sql-console-error">` +
+                `${escapeHtml(data.error || "Query failed.")}</pre>`;
+            return;
+        }
+
+        if (Array.isArray(data.rows)) {
+            const status = document.createElement("p");
+            status.className = "text-muted small mb-2";
+            status.dataset.testid = "sql-console-status";
+            let statusText = `Query returned ${data.rows.length} row(s).`;
+            if (data.message) {
+                statusText += ` ${data.message}`;
+            }
+            status.textContent = statusText;
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "sql-console-results";
+            wrapper.dataset.testid = "sql-console-results";
+            wrapper.appendChild(status);
+
+            const table = document.createElement("table");
+            table.className = "table table-sm table-bordered mb-0";
+
+            const thead = document.createElement("thead");
+            const headerRow = document.createElement("tr");
+            (data.columns || []).forEach((column) => {
+                const th = document.createElement("th");
+                th.textContent = column;
+                headerRow.appendChild(th);
+            });
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+
+            const tbody = document.createElement("tbody");
+            data.rows.forEach((row) => {
+                const tr = document.createElement("tr");
+                row.forEach((cell) => {
+                    const td = document.createElement("td");
+                    td.textContent = cell;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            wrapper.appendChild(table);
+            output.appendChild(wrapper);
+            return;
+        }
+
+        output.innerHTML =
+            `<p class="alert alert-info mb-0" data-testid="sql-console-message">` +
+            `${escapeHtml(data.message || "Query executed.")}</p>`;
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const sqlQuery = form.sql_query.value;
+        button.disabled = true;
+
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                },
+                body: JSON.stringify({ sql_query: sqlQuery }),
+            });
+            const data = await response.json();
+            renderResult(data);
+        } catch (error) {
+            renderResult({
+                ok: false,
+                error: error instanceof Error ? error.message : "Request failed.",
+            });
+        } finally {
+            button.disabled = false;
+        }
+    });
+})();
+</script>
 {% endblock %}

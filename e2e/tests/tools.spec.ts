@@ -65,4 +65,23 @@ test.describe.serial("Tools", () => {
     await expectFlash(page, /Deleted \d+ Open-Meteo weather record\(s\)\./);
     await expect(readWeatherRecordsCount(page)).resolves.toBe("0");
   });
+
+  test("runs SQL query and shows results", async ({ page }) => {
+    await page.getByTestId("sql-query-input").fill(
+      "SELECT COUNT(*) AS city_count FROM cities",
+    );
+    await page.getByTestId("sql-run-button").click();
+    await expect(page).toHaveURL(/\/admin\/tools/);
+    await expect(page.getByTestId("sql-console-results")).toBeVisible();
+    await expect(page.getByTestId("sql-console-results")).toContainText("city_count");
+    await expect(page.getByTestId("sql-console-status")).toContainText(
+      /Query returned \d+ row\(s\)\./,
+    );
+  });
+
+  test("shows SQL error for invalid query", async ({ page }) => {
+    await page.getByTestId("sql-query-input").fill("SELECT FROM broken_table");
+    await page.getByTestId("sql-run-button").click();
+    await expect(page.getByTestId("sql-console-error")).toBeVisible();
+  });
 });
