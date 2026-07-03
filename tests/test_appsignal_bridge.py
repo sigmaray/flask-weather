@@ -8,9 +8,7 @@ from app.appsignal_bridge import (
     AppSignalLoggingHandler,
     is_active,
     report_app_error,
-    report_weather_api_failure,
     setup_logging_bridge,
-    worker_action,
 )
 
 
@@ -65,64 +63,6 @@ def test_report_app_error_sends_when_active(monkeypatch: pytest.MonkeyPatch) -> 
     mock_namespace.assert_called_once_with("application")
     mock_tag.assert_any_call("source", "weather.fetch")
     mock_tag.assert_any_call("message", "failed")
-
-
-def test_report_weather_api_failure_increments_counter(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("APPSIGNAL_PUSH_API_KEY", "key")
-    monkeypatch.setenv("APPSIGNAL_APP_NAME", "flask-weather")
-    with patch("appsignal.increment_counter") as mock_counter:
-        report_weather_api_failure("https://api.open-meteo.com/v1/forecast", 503)
-    mock_counter.assert_called_once_with(
-        "weather_api_requests_failed",
-        1,
-        tags={"provider": "open_meteo", "status_code": "503"},
-    )
-
-
-def test_report_weather_api_failure_skips_success(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("APPSIGNAL_PUSH_API_KEY", "key")
-    monkeypatch.setenv("APPSIGNAL_APP_NAME", "flask-weather")
-    with patch("appsignal.increment_counter") as mock_counter:
-        report_weather_api_failure("https://api.open-meteo.com/v1/forecast", 200)
-    mock_counter.assert_not_called()
-
-
-def test_worker_action_noop_when_inactive(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("APPSIGNAL_PUSH_API_KEY", raising=False)
-    with worker_action("fetch_due_cities") as stats:
-        stats["fetched"] = 2
-        stats["failed"] = 1
-    assert stats == {"fetched": 2, "failed": 1}
-
-
-def test_worker_action_creates_span_when_active(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("APPSIGNAL_PUSH_API_KEY", "key")
-    monkeypatch.setenv("APPSIGNAL_APP_NAME", "flask-weather")
-    span_cm = MagicMock()
-    span_cm.__enter__ = MagicMock(return_value=span_cm)
-    span_cm.__exit__ = MagicMock(return_value=False)
-    tracer = MagicMock()
-    tracer.start_as_current_span.return_value = span_cm
-    with (
-        patch("opentelemetry.trace.get_tracer", return_value=tracer),
-        patch("appsignal.set_root_name") as mock_root_name,
-        patch("appsignal.set_namespace") as mock_namespace,
-        patch("appsignal.set_category") as mock_category,
-        patch("appsignal.set_tag") as mock_tag,
-        worker_action("fetch_due_cities") as stats,
-    ):
-        stats["fetched"] = 3
-        stats["failed"] = 2
-    tracer.start_as_current_span.assert_called_once_with("fetch_due_cities")
-    mock_root_name.assert_called_once_with("WeatherWorker#fetch_due_cities")
-    mock_namespace.assert_called_once_with("background")
-    mock_category.assert_called_once_with("worker.fetch_due_cities")
-    mock_tag.assert_any_call("cities_fetched", "3")
-    mock_tag.assert_any_call("cities_failed", "2")
 
 
 def test_setup_logging_bridge_attaches_handler(monkeypatch: pytest.MonkeyPatch) -> None:

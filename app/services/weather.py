@@ -346,29 +346,24 @@ def fetch_weather_for_city(
 
 
 def fetch_due_cities() -> list[tuple[OmWeatherRecord | None, OwmWeatherRecord | None]]:
-    from app.appsignal_bridge import worker_action
-
     default_interval = AppSettings.get_singleton().default_check_interval_minutes
     now = datetime.utcnow()
     results: list[tuple[OmWeatherRecord | None, OwmWeatherRecord | None]] = []
 
-    with worker_action("fetch_due_cities") as stats:
-        for city in City.query.all():
-            interval = (
-                city.check_interval_minutes
-                if city.check_interval_minutes is not None
-                else default_interval
-            )
-            due = city.last_checked_at is None or now - city.last_checked_at >= timedelta(
-                minutes=interval
-            )
-            if due:
-                try:
-                    results.append(fetch_weather_for_city(city))
-                    stats["fetched"] += 1
-                except WeatherFetchError:
-                    db.session.rollback()
-                    stats["failed"] += 1
+    for city in City.query.all():
+        interval = (
+            city.check_interval_minutes
+            if city.check_interval_minutes is not None
+            else default_interval
+        )
+        due = city.last_checked_at is None or now - city.last_checked_at >= timedelta(
+            minutes=interval
+        )
+        if due:
+            try:
+                results.append(fetch_weather_for_city(city))
+            except WeatherFetchError:
+                db.session.rollback()
     return results
 
 

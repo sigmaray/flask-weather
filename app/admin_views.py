@@ -616,6 +616,18 @@ class ToolsAdmin(SecureBaseView):
         flash(message, category)
         return redirect(url_for(".index"))
 
+    @expose("/trigger-test-error/", methods=["POST"])
+    def trigger_test_error(self) -> Response:
+        from app.app_log import trigger_monitoring_test_error
+
+        trigger_monitoring_test_error()
+        flash(
+            "Test error sent to the application error log, server console, and AppSignal "
+            "(when configured).",
+            "success",
+        )
+        return redirect(url_for(".index"))
+
 
 class WeatherMapAdmin(SecureBaseView):
     @expose("/")

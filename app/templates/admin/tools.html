@@ -106,6 +106,28 @@
             </div>
         </div>
 
+        <div class="card mb-4">
+            <div class="card-header">Monitoring</div>
+            <div class="card-body">
+                <p class="card-text">
+                    Generate a deliberate test error to verify logging in the application
+                    error log, server console, and AppSignal.
+                </p>
+
+                <div class="tools-action-group">
+                    <form method="post" action="{{ url_for('.trigger_test_error') }}"
+                          onsubmit="return confirm('Send a test error to all monitoring channels?');">
+                        <button type="submit" class="btn btn-outline-warning">
+                            Trigger test error
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <div class="card-footer text-muted small">
+                The error appears under <strong>Application Errors</strong> in the admin panel.
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-header">User seeding</div>
             <div class="card-body">

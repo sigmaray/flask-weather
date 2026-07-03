@@ -248,9 +248,6 @@ def log_weather_api_request(
         _MAX_REQUESTS,
     )
     _record_weather_api_stat(url, status_code)
-    from app.appsignal_bridge import report_weather_api_failure
-
-    report_weather_api_failure(url, status_code)
 
 
 def log_weather_api_request_from_response(response: requests.Response) -> None:
@@ -304,6 +301,25 @@ def weather_api_get(url: str, params: dict[str, Any], timeout: int = 15) -> requ
                 error_message=str(exc),
             )
         raise
+
+
+class MonitoringTestError(RuntimeError):
+    """Raised deliberately to verify monitoring integrations."""
+
+
+def trigger_monitoring_test_error() -> None:
+    """Log a test error to Redis, the server console, and AppSignal."""
+    try:
+        raise MonitoringTestError(
+            "Deliberate monitoring test error from /admin/tools"
+        )
+    except MonitoringTestError as exc:
+        logger.error(
+            "Monitoring test error triggered from admin tools: %s",
+            exc,
+            exc_info=True,
+        )
+        log_app_error("monitoring.test", str(exc), exc)
 
 
 def log_app_error(source: str, message: str, exc: BaseException | None = None) -> None:

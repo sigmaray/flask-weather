@@ -186,6 +186,32 @@ def test_seed_cities_tools(auth_client: FlaskClient) -> None:
         assert City.query.count() == 10
 
 
+def test_trigger_test_error_tools(auth_client: FlaskClient) -> None:
+    from unittest.mock import patch
+
+    from app.app_log import get_app_errors
+
+    with patch("app.appsignal_bridge.report_app_error") as mock_report:
+        response = auth_client.post(
+            "/admin/tools/trigger-test-error/",
+            follow_redirects=True,
+        )
+    assert response.status_code == 200
+    assert b"Test error sent" in response.data
+
+    errors = get_app_errors()
+    assert len(errors) == 1
+    assert errors[0].source == "monitoring.test"
+    assert errors[0].exception_type == "MonitoringTestError"
+    mock_report.assert_called_once()
+
+
+def test_trigger_test_error_tools_requires_auth(client: FlaskClient) -> None:
+    response = client.post("/admin/tools/trigger-test-error/")
+    assert response.status_code == 302
+    assert "/auth/login" in response.location
+
+
 def test_city_detail_with_records(auth_client: FlaskClient) -> None:
     with auth_client.application.app_context():
         city = City(name="Berlin", country="Germany")
