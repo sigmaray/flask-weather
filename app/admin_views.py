@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 from flask import flash, jsonify, redirect, request, url_for
@@ -14,36 +15,28 @@ from wtforms import PasswordField, validators
 from app.admin_auth import SecureBaseView, SecureModelView
 from app.extensions import db
 from app.models import AppSettings, City, OmWeatherRecord, OwmWeatherRecord
+from app.services.city_local_days import get_weather_day_window, parse_local_day
 from app.services.geocoding import GeocodingError
 from app.services.weather import ensure_city_coordinates
 from app.services.weather_codes import owm_weather_emoji, weather_code_emoji, weather_code_label
 
-_WEATHER_HISTORY_PAGE_SIZE = 50
 
-
-def _weather_history_page_number(arg_name: str) -> int:
-    raw = request.args.get(arg_name, "1")
+def _weather_history_local_day(arg_name: str) -> date | None:
     try:
-        page = int(raw)
-    except (TypeError, ValueError):
-        return 1
-    return max(1, page)
+        return parse_local_day(request.args.get(arg_name))
+    except ValueError:
+        return None
 
 
 def _city_weather_context(city: City) -> dict[str, Any]:
-    om_page = _weather_history_page_number("om_page")
-    owm_page = _weather_history_page_number("owm_page")
+    om_day = _weather_history_local_day("om_day")
+    owm_day = _weather_history_local_day("owm_day")
 
-    om_pagination = (
-        OmWeatherRecord.query.filter_by(city_id=city.id)
-        .order_by(OmWeatherRecord.recorded_at.desc())
-        .paginate(page=om_page, per_page=_WEATHER_HISTORY_PAGE_SIZE, error_out=False)
-    )
-    owm_pagination = (
-        OwmWeatherRecord.query.filter_by(city_id=city.id)
-        .order_by(OwmWeatherRecord.recorded_at.desc())
-        .paginate(page=owm_page, per_page=_WEATHER_HISTORY_PAGE_SIZE, error_out=False)
-    )
+    om_window = get_weather_day_window(city.id, "om", local_day=om_day)
+    owm_window = get_weather_day_window(city.id, "owm", local_day=owm_day)
+
+    om_records = list(reversed(om_window.records)) if om_window else []
+    owm_records = list(reversed(owm_window.records)) if owm_window else []
 
     active_tab = request.args.get("tab", "owm")
     if active_tab not in ("owm", "om"):
@@ -53,15 +46,12 @@ def _city_weather_context(city: City) -> dict[str, Any]:
     if active_view not in ("table", "charts"):
         active_view = "table"
 
-    om_records = om_pagination.items
-    owm_records = owm_pagination.items
-
     return {
         "city": city,
         "om_records": om_records,
-        "om_pagination": om_pagination,
+        "om_pagination": om_window,
         "owm_records": owm_records,
-        "owm_pagination": owm_pagination,
+        "owm_pagination": owm_window,
         "default_interval": AppSettings.get_singleton().default_check_interval_minutes,
         "active_tab": active_tab,
         "active_view": active_view,
@@ -300,8 +290,7 @@ class CityAdmin(SecureModelView):
             payload = get_city_chart_data(
                 int(city.id),
                 source,
-                end=request.args.get("end"),
-                hours=request.args.get("hours"),
+                day=request.args.get("day"),
             )
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
@@ -497,7 +486,7 @@ class AppSettingsAdmin(SecureModelView):
 
 class ToolsAdmin(SecureBaseView):
     def _tools_context(self, **extra: Any) -> dict[str, Any]:
-        from app.models import City, OmWeatherRecord, User
+        from app.models import City, User
 
         return {
             "cities_count": City.query.count(),

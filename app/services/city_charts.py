@@ -1,26 +1,64 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal, cast
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
-
-from app.extensions import db
 from app.models import OmWeatherRecord, OwmWeatherRecord
+from app.services.city_local_days import (
+    LOCAL_DAY_FMT,
+    DayPaginationLink,
+    get_weather_day_window,
+    parse_local_day,
+)
 
 ChartSource = Literal["om", "owm"]
 
 CHART_TIME_FMT = "%Y-%m-%d %H:%M"
-CHART_WINDOW_HOURS = 24
-CHART_WINDOW_HOURS_MAX = 168
+
+
+def _utc_offset_suffix(offset: timedelta | None) -> str:
+    if offset is None:
+        return "+0"
+    total_seconds = int(offset.total_seconds())
+    sign = "+" if total_seconds >= 0 else "-"
+    abs_seconds = abs(total_seconds)
+    hours, remainder = divmod(abs_seconds, 3600)
+    minutes = remainder // 60
+    if minutes:
+        return f"{sign}{hours}:{minutes:02d}"
+    return f"{sign}{hours}"
+
+
+def _format_chart_time_label(dt: datetime, offset: timedelta | None) -> str:
+    return f"{dt.strftime(CHART_TIME_FMT)} {_utc_offset_suffix(offset)}"
+
+
+def _local_utc_offset(record: OmWeatherRecord | OwmWeatherRecord) -> timedelta | None:
+    if isinstance(record, OmWeatherRecord):
+        if record.observed_at_local is None or not record.timezone:
+            return None
+        try:
+            local_tz = ZoneInfo(record.timezone)
+            local_aware = record.observed_at_local.replace(tzinfo=local_tz)
+            return cast(timedelta | None, local_aware.utcoffset())
+        except (KeyError, ValueError):
+            return None
+    if record.timezone_offset_sec is None:
+        return None
+    return timedelta(seconds=record.timezone_offset_sec)
 
 
 def chart_time_labels(record: OmWeatherRecord | OwmWeatherRecord) -> tuple[str | None, str]:
-    utc_str = record.observed_at_utc.strftime(CHART_TIME_FMT)
+    utc_dt = record.observed_at_utc
+    utc_str = _format_chart_time_label(utc_dt, timedelta(0))
     local_dt = getattr(record, "observed_at_local", None)
     if local_dt is None:
         return None, utc_str
-    return local_dt.strftime(CHART_TIME_FMT), utc_str
+    offset = _local_utc_offset(record)
+    if offset is None:
+        return None, utc_str
+    return _format_chart_time_label(local_dt, offset), utc_str
 
 
 def _chart_time_fields(
@@ -81,122 +119,72 @@ def _build_openweathermap_series(records: list[OwmWeatherRecord]) -> dict[str, A
     }
 
 
-def _parse_window_end(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    try:
-        return datetime.fromisoformat(value)
-    except ValueError as exc:
-        raise ValueError("Invalid window end time.") from exc
+def _serialize_day_links(links: list[DayPaginationLink]) -> list[dict[str, Any]]:
+    return [
+        {
+            "day": link.day.isoformat() if link.day else None,
+            "label": link.label,
+            "is_current": link.is_current,
+            "is_ellipsis": link.is_ellipsis,
+        }
+        for link in links
+    ]
 
 
-def _normalize_hours(hours: int | str | None) -> int:
-    try:
-        parsed = int(hours or CHART_WINDOW_HOURS)
-    except (TypeError, ValueError):
-        parsed = CHART_WINDOW_HOURS
-    return max(1, min(parsed, CHART_WINDOW_HOURS_MAX))
-
-
-def _range_label(window_start: datetime, window_end: datetime) -> str:
-    return (
-        f"{window_start.strftime(CHART_TIME_FMT)} – "
-        f"{window_end.strftime(CHART_TIME_FMT)} UTC"
-    )
-
-
-def _record_bounds(
-    model: type[OmWeatherRecord] | type[OwmWeatherRecord],
-    city_id: int,
-) -> tuple[datetime | None, datetime | None, int]:
-    oldest_at, latest_at, total = db.session.execute(
-        select(
-            func.min(model.recorded_at),
-            func.max(model.recorded_at),
-            func.count(),
-        ).where(model.city_id == city_id)
-    ).one()
-    return oldest_at, latest_at, int(total or 0)
-
-
-def _empty_chart_response(source: str, hours: int) -> dict[str, Any]:
+def _empty_chart_response(source: str) -> dict[str, Any]:
     series = _empty_openweathermap_series() if source == "owm" else _empty_open_meteo_series()
     return {
         **series,
         "source": source,
-        "window_hours": hours,
-        "window_start": None,
-        "window_end": None,
+        "local_day": None,
+        "timezone": None,
         "range_label": "No records",
         "total": 0,
         "count": 0,
         "has_older": False,
         "has_newer": False,
-        "older_end": None,
-        "newer_end": None,
+        "older_day": None,
+        "newer_day": None,
+        "day_links": [],
     }
+
+
+def _day_range_label(local_day: date, timezone_name: str) -> str:
+    return f"{local_day.strftime(LOCAL_DAY_FMT)} ({timezone_name})"
 
 
 def get_city_chart_data(
     city_id: int,
     source: str,
     *,
-    end: str | None = None,
-    hours: int | str | None = None,
+    day: str | None = None,
 ) -> dict[str, Any]:
     if source not in ("om", "owm"):
         raise ValueError(f"Unsupported chart source: {source}")
 
-    window_hours = _normalize_hours(hours)
-    model = OwmWeatherRecord if source == "owm" else OmWeatherRecord
+    parsed_day = parse_local_day(day) if day else None
+    window = get_weather_day_window(city_id, source, local_day=parsed_day)
+    if window is None:
+        return _empty_chart_response(source)
 
-    oldest_at, latest_at, total = _record_bounds(model, city_id)
-    if latest_at is None or total == 0:
-        return _empty_chart_response(source, window_hours)
-
-    parsed_end = _parse_window_end(end)
-    window_end = parsed_end if parsed_end is not None else latest_at
-    if window_end > latest_at:
-        window_end = latest_at
-
-    window_start = window_end - timedelta(hours=window_hours)
-
-    records = cast(
-        list[Any],
-        model.query.filter(
-            model.city_id == city_id,
-            model.recorded_at > window_start,
-            model.recorded_at <= window_end,
-        )
-        .order_by(model.recorded_at.asc())
-        .all(),
-    )
-
+    records = window.records
     series = (
         _build_openweathermap_series(records)
         if source == "owm"
         else _build_open_meteo_series(records)
     )
 
-    has_older = oldest_at is not None and oldest_at < window_start
-    has_newer = latest_at > window_end
-    older_end = window_start.isoformat() if has_older else None
-    newer_end = None
-    if has_newer:
-        next_end = window_end + timedelta(hours=window_hours)
-        newer_end = min(next_end, latest_at).isoformat()
-
     return {
         **series,
         "source": source,
-        "window_hours": window_hours,
-        "window_start": window_start.isoformat(),
-        "window_end": window_end.isoformat(),
-        "range_label": _range_label(window_start, window_end),
-        "total": total,
-        "count": len(records),
-        "has_older": has_older,
-        "has_newer": has_newer,
-        "older_end": older_end,
-        "newer_end": newer_end,
+        "local_day": window.local_day.isoformat(),
+        "timezone": window.timezone_name,
+        "range_label": _day_range_label(window.local_day, window.timezone_name),
+        "total": window.total_records,
+        "count": window.count,
+        "has_older": window.has_older,
+        "has_newer": window.has_newer,
+        "older_day": window.older_day.isoformat() if window.older_day else None,
+        "newer_day": window.newer_day.isoformat() if window.newer_day else None,
+        "day_links": _serialize_day_links(window.day_links),
     }

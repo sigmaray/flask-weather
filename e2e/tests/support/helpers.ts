@@ -73,6 +73,25 @@ export async function clearOmWeatherRecords(page: Page): Promise<void> {
   );
 }
 
+export async function clearOwmWeatherRecords(page: Page): Promise<void> {
+  await page.goto("/admin/tools/");
+  if ((await readOwmWeatherRecordsCount(page)) === "0") {
+    return;
+  }
+
+  acceptNextConfirm(page);
+  await page.getByRole("button", { name: "Clear OpenWeatherMap" }).click();
+  await expectFlash(
+    page,
+    /Deleted \d+ OpenWeatherMap weather record\(s\)\.|No OpenWeatherMap weather records to delete\./,
+  );
+}
+
+export function cityIdFromUrl(url: string): string {
+  const match = url.match(/[?&]id=(\d+)/);
+  return match?.[1] ?? "";
+}
+
 export async function seedOmWeatherDemoHistory(
   page: Page,
   count = 510,
@@ -134,12 +153,22 @@ export async function ensureTestCitiesSeeded(page: Page): Promise<void> {
 export async function clearAllCities(page: Page): Promise<void> {
   await page.goto("/admin/tools/");
 
-  if ((await readWeatherRecordsCount(page)) !== "0") {
+  if ((await readOmWeatherRecordsCount(page)) !== "0") {
     acceptNextConfirm(page);
     await page.getByRole("button", { name: "Clear Open-Meteo" }).click();
     await expectFlash(
       page,
       /Deleted \d+ Open-Meteo weather record\(s\)\.|No Open-Meteo weather records to delete\./,
+    );
+    await page.goto("/admin/tools/");
+  }
+
+  if ((await readOwmWeatherRecordsCount(page)) !== "0") {
+    acceptNextConfirm(page);
+    await page.getByRole("button", { name: "Clear OpenWeatherMap" }).click();
+    await expectFlash(
+      page,
+      /Deleted \d+ OpenWeatherMap weather record\(s\)\.|No OpenWeatherMap weather records to delete\./,
     );
     await page.goto("/admin/tools/");
   }
@@ -150,7 +179,12 @@ export async function clearAllCities(page: Page): Promise<void> {
 
   acceptNextConfirm(page);
   await page.getByRole("button", { name: "Clear cities" }).click();
-  await expectFlash(page, /Deleted \d+ city\/cities\./);
+  await expect(page).toHaveURL(/\/admin\/tools/);
+  await expectFlash(
+    page,
+    /Deleted \d+ city\/cities\.|No cities to delete\./,
+    15_000,
+  );
 }
 
 export async function openCityDetails(page: Page, cityName: string): Promise<void> {

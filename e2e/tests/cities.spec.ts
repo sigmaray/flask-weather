@@ -137,27 +137,25 @@ test.describe("Cities", () => {
       name: "Weather history pagination",
     });
 
-    await expect(historyRows).toHaveCount(50);
+    await expect(historyRows).toHaveCount(3);
     await expect(pagination).toHaveCount(2);
-    await expect(omPanel.getByText("1–50 of 51 records").first()).toBeVisible();
-    await expect(omPanel.getByText("Page 1 of 2").first()).toBeVisible();
+    await expect(omPanel.getByText("3 records · 2026-01-03").first()).toBeVisible();
     await expect(page.locator("#om-temperatureChart")).toHaveCount(0);
 
-    await pagination.getByRole("link", { name: "Next" }).first().click();
+    await pagination.getByRole("link", { name: "Show older day" }).first().click();
 
     await expect(page).toHaveURL(/tab=om/);
     await expect(page).toHaveURL(/view=table/);
-    await expect(page).toHaveURL(/om_page=2/);
-    await expect(historyRows).toHaveCount(1);
-    await expect(omPanel.getByText("51–51 of 51 records").first()).toBeVisible();
-    await expect(omPanel.getByText("Page 2 of 2").first()).toBeVisible();
-    await expect(historyRows.getByRole("cell", { name: "0.00", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/om_day=2026-01-02/);
+    await expect(historyRows).toHaveCount(24);
+    await expect(omPanel.getByText("24 records · 2026-01-02").first()).toBeVisible();
+    await expect(historyRows.getByRole("cell", { name: "47.00", exact: true })).toBeVisible();
 
-    await pagination.getByRole("link", { name: "Previous" }).first().click();
+    await pagination.getByRole("link", { name: "Show newer day" }).first().click();
 
-    await expect(page).toHaveURL(/om_page=1/);
-    await expect(historyRows).toHaveCount(50);
-    await expect(omPanel.getByText("1–50 of 51 records").first()).toBeVisible();
+    await expect(page).toHaveURL(/om_day=2026-01-03/);
+    await expect(historyRows).toHaveCount(3);
+    await expect(omPanel.getByText("3 records · 2026-01-03").first()).toBeVisible();
   });
 
   test("loads Open-Meteo charts dynamically and scrolls through history", async ({ page }) => {
@@ -166,17 +164,17 @@ test.describe("Cities", () => {
 
     await openCityDetails(page, "Berlin");
     await page.getByRole("tab", { name: "Open-Meteo", exact: true }).click();
-    await page.getByRole("tab", { name: "Charts", exact: true }).click();
+    await page.locator("#omPanel").getByRole("tab", { name: "Charts", exact: true }).click();
 
     await expect(page).toHaveURL(/view=charts/);
     await expect(page.locator("#om-temperatureChart")).toBeVisible();
-    await expect(page.getByText(/2026-01-02 02:00 – 2026-01-03 02:00 UTC/).first()).toBeVisible();
+    await expect(page.locator("#omPanel").getByText("3 records · 2026-01-03").first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Show older data" }).first().click();
-    await expect(page.getByText(/2026-01-01 02:00 – 2026-01-02 02:00 UTC/).first()).toBeVisible();
+    await page.getByRole("link", { name: "Show older day" }).first().click();
+    await expect(page.locator("#omPanel").getByText("24 records · 2026-01-02").first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Show newer data" }).first().click();
-    await expect(page.getByText(/2026-01-02 02:00 – 2026-01-03 02:00 UTC/).first()).toBeVisible();
+    await page.getByRole("link", { name: "Show newer day" }).first().click();
+    await expect(page.locator("#omPanel").getByText("3 records · 2026-01-03").first()).toBeVisible();
   });
 
   test("hides weather history pagination when records fit on one page", async ({ page }) => {

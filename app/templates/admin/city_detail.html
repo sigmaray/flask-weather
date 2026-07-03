@@ -18,51 +18,60 @@
 </thead>
 {% endmacro %}
 
-{% macro weather_history_pagination(pagination, page_param, tab_name) %}
-{% if pagination.pages > 1 %}
-{% set range_start = (pagination.page - 1) * pagination.per_page + 1 %}
-{% set range_end = [pagination.page * pagination.per_page, pagination.total] | min %}
-<nav class="d-flex justify-content-between align-items-center mt-2 mb-3" aria-label="Weather history pagination">
-    <p class="text-muted small mb-0">
-        {{ range_start }}–{{ range_end }} of {{ pagination.total }} records
+{% macro weather_history_day_url(day, day_param, tab_name, view='table') %}
+{%- if day_param == 'owm_day' -%}
+{{ url_for('.details_view', id=city.id, tab=tab_name, view=view, owm_day=day.isoformat(), om_day=om_pagination.local_day.isoformat() if om_pagination else None) }}
+{%- else -%}
+{{ url_for('.details_view', id=city.id, tab=tab_name, view=view, om_day=day.isoformat(), owm_day=owm_pagination.local_day.isoformat() if owm_pagination else None) }}
+{%- endif -%}
+{% endmacro %}
+
+{% macro weather_history_pagination(pagination, day_param, tab_name, view='table') %}
+{% if pagination and pagination.day_links|length > 1 %}
+<nav class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 mb-3 weather-day-pagination-nav" aria-label="Weather history pagination">
+    <p class="text-muted small mb-0 weather-day-pagination-summary">
+        {{ pagination.count }} record{% if pagination.count != 1 %}s{% endif %} · {{ pagination.range_label }}
     </p>
-    <ul class="pagination pagination-sm mb-0">
+    <ul class="pagination pagination-sm mb-0 flex-wrap weather-day-pagination">
         <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
-            {% if page_param == 'owm_page' %}
-            <a class="page-link"
-               href="{{ url_for('.details_view', id=city.id, tab=tab_name, view='table', owm_page=pagination.page - 1, om_page=om_pagination.page) }}"
+            <a class="page-link weather-day-pagination-older"
+               href="{{ weather_history_day_url(pagination.older_day, day_param, tab_name, view) if pagination.older_day else '#' }}"
+               data-day="{{ pagination.older_day.isoformat() if pagination.older_day else '' }}"
                tabindex="{% if not pagination.has_prev %}-1{% else %}0{% endif %}"
-               aria-disabled="{% if not pagination.has_prev %}true{% else %}false{% endif %}">
-                Previous
+               aria-disabled="{% if not pagination.has_prev %}true{% else %}false{% endif %}"
+               aria-label="Show older day">
+                Older
             </a>
-            {% else %}
-            <a class="page-link"
-               href="{{ url_for('.details_view', id=city.id, tab=tab_name, view='table', om_page=pagination.page - 1, owm_page=owm_pagination.page) }}"
-               tabindex="{% if not pagination.has_prev %}-1{% else %}0{% endif %}"
-               aria-disabled="{% if not pagination.has_prev %}true{% else %}false{% endif %}">
-                Previous
+        </li>
+        {% for link in pagination.day_links %}
+        {% if link.is_ellipsis %}
+        <li class="page-item disabled" aria-hidden="true">
+            <span class="page-link">{{ link.label }}</span>
+        </li>
+        {% elif link.is_current %}
+        <li class="page-item active" aria-current="date">
+            <span class="page-link">{{ link.label }}</span>
+        </li>
+        {% else %}
+        <li class="page-item">
+            <a class="page-link weather-day-pagination-day"
+               href="{{ weather_history_day_url(link.day, day_param, tab_name, view) }}"
+               data-day="{{ link.day.isoformat() }}"
+               aria-label="Show {{ link.label }}">
+                {{ link.label }}
             </a>
-            {% endif %}
         </li>
-        <li class="page-item disabled">
-            <span class="page-link">Page {{ pagination.page }} of {{ pagination.pages }}</span>
-        </li>
+        {% endif %}
+        {% endfor %}
         <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
-            {% if page_param == 'owm_page' %}
-            <a class="page-link"
-               href="{{ url_for('.details_view', id=city.id, tab=tab_name, view='table', owm_page=pagination.page + 1, om_page=om_pagination.page) }}"
+            <a class="page-link weather-day-pagination-newer"
+               href="{{ weather_history_day_url(pagination.newer_day, day_param, tab_name, view) if pagination.newer_day else '#' }}"
+               data-day="{{ pagination.newer_day.isoformat() if pagination.newer_day else '' }}"
                tabindex="{% if not pagination.has_next %}-1{% else %}0{% endif %}"
-               aria-disabled="{% if not pagination.has_next %}true{% else %}false{% endif %}">
-                Next
+               aria-disabled="{% if not pagination.has_next %}true{% else %}false{% endif %}"
+               aria-label="Show newer day">
+                Newer
             </a>
-            {% else %}
-            <a class="page-link"
-               href="{{ url_for('.details_view', id=city.id, tab=tab_name, view='table', om_page=pagination.page + 1, owm_page=owm_pagination.page) }}"
-               tabindex="{% if not pagination.has_next %}-1{% else %}0{% endif %}"
-               aria-disabled="{% if not pagination.has_next %}true{% else %}false{% endif %}">
-                Next
-            </a>
-            {% endif %}
         </li>
     </ul>
 </nav>
@@ -73,37 +82,57 @@
 <ul class="nav nav-pills mb-3 weather-view-tabs" role="tablist">
     <li class="nav-item">
         <a class="nav-link {% if active_view == 'table' %}active{% endif %}"
-           href="{{ url_for('.details_view', id=city.id, tab=tab_name, view='table', owm_page=owm_pagination.page, om_page=om_pagination.page) }}"
+           href="{{ url_for('.details_view', id=city.id, tab=tab_name, view='table', owm_day=owm_pagination.local_day.isoformat() if owm_pagination else None, om_day=om_pagination.local_day.isoformat() if om_pagination else None) }}"
            role="tab"
            aria-selected="{{ 'true' if active_view == 'table' else 'false' }}">Table</a>
     </li>
     <li class="nav-item">
         <a class="nav-link {% if active_view == 'charts' %}active{% endif %}"
-           href="{{ url_for('.details_view', id=city.id, tab=tab_name, view='charts', owm_page=owm_pagination.page, om_page=om_pagination.page) }}"
+           href="{{ url_for('.details_view', id=city.id, tab=tab_name, view='charts', owm_day=owm_pagination.local_day.isoformat() if owm_pagination else None, om_day=om_pagination.local_day.isoformat() if om_pagination else None) }}"
            role="tab"
            aria-selected="{{ 'true' if active_view == 'charts' else 'false' }}">Charts</a>
     </li>
 </ul>
 {% endmacro %}
 
-{% macro weather_chart_block(title, canvas_id) %}
+{% macro weather_chart_block(title, chart_id) %}
 <div class="card chart-block">
     <div class="card-header">{{ title }}</div>
-    <div class="card-body">
-        <div class="chart-scroll-controls">
-            <button type="button" class="btn btn-sm btn-outline-secondary chart-scroll-older" aria-label="Show older data">← Older</button>
-            <span class="chart-range text-muted small"></span>
-            <button type="button" class="btn btn-sm btn-outline-secondary chart-scroll-newer" aria-label="Show newer data">Newer →</button>
+    <div class="card-body chart-block-body">
+        <div class="chart-block-nav">
+            <button type="button"
+                    class="btn chart-nav-btn chart-panel-older"
+                    aria-label="Show older day">
+                ←
+            </button>
         </div>
-        <div class="chart-container">
-            <canvas id="{{ canvas_id }}"></canvas>
+        <div class="chart-container" id="{{ chart_id }}"></div>
+        <div class="chart-block-nav">
+            <button type="button"
+                    class="btn chart-nav-btn chart-panel-newer"
+                    aria-label="Show newer day">
+                →
+            </button>
         </div>
     </div>
 </div>
 {% endmacro %}
 
 {% macro weather_charts_panel(prefix, charts) %}
-<div class="city-charts-panel" data-source="{{ 'owm' if prefix == 'owm' else 'om' }}" data-city-id="{{ city.id }}">
+<div class="city-charts-panel"
+     data-source="{{ 'owm' if prefix == 'owm' else 'om' }}"
+     data-city-id="{{ city.id }}"
+     data-day-param="{{ 'owm_day' if prefix == 'owm' else 'om_day' }}"
+     data-tab-name="{{ prefix }}"
+     data-initial-day="{{ (owm_pagination if prefix == 'owm' else om_pagination).local_day.isoformat() if (owm_pagination if prefix == 'owm' else om_pagination) else '' }}"
+     data-has-older="{{ 'true' if (owm_pagination if prefix == 'owm' else om_pagination).has_prev else 'false' }}"
+     data-has-newer="{{ 'true' if (owm_pagination if prefix == 'owm' else om_pagination).has_next else 'false' }}">
+    {{ weather_history_pagination(
+        owm_pagination if prefix == 'owm' else om_pagination,
+        'owm_day' if prefix == 'owm' else 'om_day',
+        prefix,
+        'charts',
+    ) }}
     {% for title, canvas_suffix in charts %}
     {{ weather_chart_block(title, prefix ~ '-' ~ canvas_suffix) }}
     {% endfor %}
@@ -115,21 +144,54 @@
 <style>
     .chart-block { margin-bottom: 1.5rem; }
     .chart-block .card-header { font-weight: 600; }
+    .chart-block .card-body.chart-block-body {
+        display: flex;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+    .chart-block-nav {
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+    }
+    .chart-block-nav .chart-nav-btn {
+        height: 100%;
+        min-height: 4rem;
+        padding: 0.5rem 0.75rem;
+        line-height: 1.2;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid #9aa8b6;
+        color: #495057;
+        background-color: #f8f9fa;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .chart-block-nav .chart-nav-btn:hover:not(:disabled) {
+        background-color: #e9ecef;
+        border-color: #6c757d;
+        color: #343a40;
+    }
+    .chart-block-nav .chart-nav-btn:focus-visible:not(:disabled) {
+        box-shadow: 0 0 0 0.2rem rgba(108, 117, 125, 0.25);
+    }
+    .chart-block-nav .chart-nav-btn:disabled {
+        cursor: not-allowed;
+        border-color: #e9ecef;
+        color: #ced4da;
+        background-color: #f8f9fa;
+        opacity: 1;
+    }
     .chart-block .chart-container {
         position: relative;
         height: 280px;
         margin-bottom: 0;
+        flex: 1 1 auto;
+        min-width: 0;
     }
     .weather-history-table { font-size: 0.875rem; }
     .weather-history-table tbody tr { cursor: pointer; }
     .weather-history-table tbody tr:hover { background-color: rgba(0, 0, 0, 0.04); }
     .weather-source-tabs { margin-top: 1.5rem; }
-    .chart-scroll-controls {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 0.75rem;
-    }
 </style>
 {% endblock %}
 
@@ -164,24 +226,24 @@
 <ul class="nav nav-tabs weather-source-tabs" id="weatherSourceTabs" role="tablist">
     <li class="nav-item">
         <a class="nav-link {% if active_tab == 'owm' %}active{% endif %}" id="owm-tab"
-           href="{{ url_for('.details_view', id=city.id, tab='owm', view=active_view, owm_page=owm_pagination.page, om_page=om_pagination.page) }}"
+           href="{{ url_for('.details_view', id=city.id, tab='owm', view=active_view, owm_day=owm_pagination.local_day.isoformat() if owm_pagination else None, om_day=om_pagination.local_day.isoformat() if om_pagination else None) }}"
            role="tab" aria-controls="owmPanel" aria-selected="{{ 'true' if active_tab == 'owm' else 'false' }}">OpenWeatherMap</a>
     </li>
     <li class="nav-item">
         <a class="nav-link {% if active_tab == 'om' %}active{% endif %}" id="om-tab"
-           href="{{ url_for('.details_view', id=city.id, tab='om', view=active_view, owm_page=owm_pagination.page, om_page=om_pagination.page) }}"
+           href="{{ url_for('.details_view', id=city.id, tab='om', view=active_view, owm_day=owm_pagination.local_day.isoformat() if owm_pagination else None, om_day=om_pagination.local_day.isoformat() if om_pagination else None) }}"
            role="tab" aria-controls="omPanel" aria-selected="{{ 'true' if active_tab == 'om' else 'false' }}">Open-Meteo</a>
     </li>
 </ul>
 
 <div class="tab-content pt-3" id="weatherSourceTabContent">
     <div class="tab-pane fade {% if active_tab == 'owm' %}show active{% endif %}" id="owmPanel" role="tabpanel" aria-labelledby="owm-tab">
-        {% if owm_pagination.total %}
+        {% if owm_pagination %}
         {{ source_view_tabs('owm') }}
 
         {% if active_view == 'table' %}
         <h2 class="mt-2">History</h2>
-        {{ weather_history_pagination(owm_pagination, 'owm_page', 'owm') }}
+        {{ weather_history_pagination(owm_pagination, 'owm_day', 'owm') }}
         <div class="table-responsive">
         <table class="table table-sm table-striped weather-history-table">
             {{ weather_history_headers() }}
@@ -208,7 +270,7 @@
             </tbody>
         </table>
         </div>
-        {{ weather_history_pagination(owm_pagination, 'owm_page', 'owm') }}
+        {{ weather_history_pagination(owm_pagination, 'owm_day', 'owm') }}
         {% elif active_view == 'charts' and active_tab == 'owm' %}
         {{ weather_charts_panel('owm', [
             ('Temperature °C', 'temperatureChart'),
@@ -224,12 +286,12 @@
     </div>
 
     <div class="tab-pane fade {% if active_tab == 'om' %}show active{% endif %}" id="omPanel" role="tabpanel" aria-labelledby="om-tab">
-        {% if om_pagination.total %}
+        {% if om_pagination %}
         {{ source_view_tabs('om') }}
 
         {% if active_view == 'table' %}
         <h2 class="mt-2">History</h2>
-        {{ weather_history_pagination(om_pagination, 'om_page', 'om') }}
+        {{ weather_history_pagination(om_pagination, 'om_day', 'om') }}
         <div class="table-responsive">
         <table class="table table-sm table-striped weather-history-table">
             {{ weather_history_headers() }}
@@ -265,7 +327,7 @@
             </tbody>
         </table>
         </div>
-        {{ weather_history_pagination(om_pagination, 'om_page', 'om') }}
+        {{ weather_history_pagination(om_pagination, 'om_day', 'om') }}
         {% elif active_view == 'charts' and active_tab == 'om' %}
         {{ weather_charts_panel('om', [
             ('Temperature °C', 'temperatureChart'),
@@ -304,11 +366,10 @@ document.querySelectorAll('.weather-history-row').forEach((row) => {
 });
 </script>
 {% elif active_view == 'charts' and (
-    (active_tab == 'owm' and owm_pagination.total) or (active_tab == 'om' and om_pagination.total)
+    (active_tab == 'owm' and owm_pagination) or (active_tab == 'om' and om_pagination)
 ) %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 <script>
-const CHART_WINDOW_HOURS = 24;
 const CHART_DATA_URL = {{ url_for('.chart_data') | tojson }};
 
 function chartTimeLines(local, utc) {
@@ -316,8 +377,36 @@ function chartTimeLines(local, utc) {
     if (local) {
         lines.push(local);
     }
-    lines.push(`${utc} UTC`);
+    if (utc) {
+        lines.push(utc);
+    }
     return lines;
+}
+
+function chartAxisLabel(local, utc) {
+    return local ? `${local}\n${utc}` : utc;
+}
+
+function chartTooltipFormatter(localLabels, utcLabels) {
+    return (params) => {
+        const point = params[0];
+        const idx = point.dataIndex;
+        const lines = chartTimeLines(localLabels[idx], utcLabels[idx]);
+        const value = point.value;
+        const displayed = value === null || value === undefined ? '—' : value;
+        return [...lines, `${point.marker} ${point.seriesName}: ${displayed}`].join('<br>');
+    };
+}
+
+function chartDataZoomOptions() {
+    return [{
+        type: 'inside',
+        xAxisIndex: 0,
+        filterMode: 'none',
+        zoomOnMouseWheel: true,
+        moveOnMouseMove: true,
+        moveOnMouseWheel: false,
+    }];
 }
 
 class CityChartPanel {
@@ -325,12 +414,15 @@ class CityChartPanel {
         this.root = root;
         this.cityId = root.dataset.cityId;
         this.source = root.dataset.source;
+        this.dayParam = root.dataset.dayParam;
+        this.tabName = root.dataset.tabName;
         this.prefix = this.source === 'owm' ? 'owm' : 'om';
-        this.windowEnd = null;
-        this.olderEnd = null;
-        this.newerEnd = null;
+        this.localDay = root.dataset.initialDay || null;
+        this.olderDay = null;
+        this.newerDay = null;
         this.charts = {};
         this.loading = false;
+        this.paginationNav = root.querySelector('.weather-day-pagination-nav');
 
         this.chartSpecs = this.source === 'owm'
             ? [
@@ -348,22 +440,55 @@ class CityChartPanel {
                 { id: 'snowChart', label: 'Snow depth cm', key: 'snow_depth', color: '#9b59b6', transform: (v) => (v === null ? null : v * 100) },
             ];
 
-        root.querySelectorAll('.chart-scroll-older').forEach((button) => {
-            button.addEventListener('click', () => this.scrollOlder());
+        this.updateSideNav({
+            has_older: root.dataset.hasOlder === 'true',
+            has_newer: root.dataset.hasNewer === 'true',
+            older_day: null,
+            newer_day: null,
         });
-        root.querySelectorAll('.chart-scroll-newer').forEach((button) => {
-            button.addEventListener('click', () => this.scrollNewer());
+
+        if (this.paginationNav) {
+            this.paginationNav.addEventListener('click', (event) => {
+                const link = event.target.closest('.weather-day-pagination-older, .weather-day-pagination-newer, .weather-day-pagination-day');
+                if (!link || link.getAttribute('aria-disabled') === 'true') {
+                    return;
+                }
+                const day = link.dataset.day;
+                if (!day) {
+                    return;
+                }
+                event.preventDefault();
+                this.loadWindow(day);
+            });
+        }
+
+        root.addEventListener('click', (event) => {
+            if (event.target.closest('.chart-panel-older')) {
+                if (this.olderDay) {
+                    this.loadWindow(this.olderDay);
+                }
+                return;
+            }
+            if (event.target.closest('.chart-panel-newer')) {
+                if (this.newerDay) {
+                    this.loadWindow(this.newerDay);
+                }
+            }
         });
+
+        this.onResize = () => {
+            Object.values(this.charts).forEach((chart) => chart.resize());
+        };
+        window.addEventListener('resize', this.onResize);
     }
 
-    async fetchWindow(end = null) {
+    async fetchWindow(day = null) {
         const params = new URLSearchParams({
             id: this.cityId,
             source: this.source,
-            hours: String(CHART_WINDOW_HOURS),
         });
-        if (end) {
-            params.set('end', end);
+        if (day) {
+            params.set('day', day);
         }
         const response = await fetch(`${CHART_DATA_URL}?${params.toString()}`, {
             headers: { Accept: 'application/json' },
@@ -374,136 +499,194 @@ class CityChartPanel {
         return response.json();
     }
 
-    createChart(spec, data) {
-        const canvasId = `${this.prefix}-${spec.id}`;
-        const ctx = document.getElementById(canvasId);
-        if (!ctx) {
-            return null;
-        }
-
+    buildChartOption(spec, data) {
         const values = spec.transform
             ? data[spec.key].map(spec.transform)
             : data[spec.key];
 
-        return new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: data.labels_utc,
-                datasets: [{
-                    label: spec.label,
-                    data: values,
-                    borderColor: spec.color,
-                    backgroundColor: `${spec.color}33`,
-                    tension: 0.2,
-                    spanGaps: true,
-                }],
+        return {
+            grid: { left: 56, right: 20, top: 16, bottom: 56 },
+            tooltip: {
+                trigger: 'axis',
+                formatter: chartTooltipFormatter(data.labels_local, data.labels_utc),
             },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                layout: { padding: { bottom: 12 } },
-                scales: {
-                    x: {
-                        ticks: {
-                            maxTicksLimit: 10,
-                            autoSkip: true,
-                            callback: (_value, index) => chartTimeLines(
-                                data.labels_local[index],
-                                data.labels_utc[index],
-                            ),
-                        },
-                    },
-                },
-                plugins: {
-                    tooltip: {
-                        callbacks: {
-                            title: (items) => chartTimeLines(
-                                data.labels_local[items[0].dataIndex],
-                                data.labels_utc[items[0].dataIndex],
-                            ),
-                        },
-                    },
+            xAxis: {
+                type: 'category',
+                boundaryGap: false,
+                data: data.labels_utc,
+                axisLabel: {
+                    hideOverlap: true,
+                    formatter: (value, index) => chartAxisLabel(
+                        data.labels_local[index],
+                        value,
+                    ),
                 },
             },
-        });
+            yAxis: {
+                type: 'value',
+                scale: true,
+            },
+            series: [{
+                name: spec.label,
+                type: 'line',
+                data: values,
+                smooth: 0.2,
+                connectNulls: true,
+                showSymbol: true,
+                symbolSize: 6,
+                lineStyle: { color: spec.color },
+                itemStyle: { color: spec.color },
+                areaStyle: { color: spec.color, opacity: 0.15 },
+            }],
+            dataZoom: chartDataZoomOptions(),
+        };
+    }
+
+    createChart(spec, data) {
+        const chartId = `${this.prefix}-${spec.id}`;
+        const element = document.getElementById(chartId);
+        if (!element) {
+            return null;
+        }
+
+        const chart = echarts.init(element);
+        chart.setOption(this.buildChartOption(spec, data));
+        return chart;
     }
 
     updateCharts(data) {
         this.chartSpecs.forEach((spec) => {
-            const canvasId = `${this.prefix}-${spec.id}`;
-            const values = spec.transform
-                ? data[spec.key].map(spec.transform)
-                : data[spec.key];
-            const chart = this.charts[canvasId];
+            const chartId = `${this.prefix}-${spec.id}`;
+            const chart = this.charts[chartId];
             if (!chart) {
-                this.charts[canvasId] = this.createChart(spec, data);
+                this.charts[chartId] = this.createChart(spec, data);
                 return;
             }
-            chart.data.labels = data.labels_utc;
-            chart.data.datasets[0].data = values;
-            chart.options.scales.x.ticks.callback = (_value, index) => chartTimeLines(
-                data.labels_local[index],
-                data.labels_utc[index],
-            );
-            chart.options.plugins.tooltip.callbacks.title = (items) => chartTimeLines(
-                data.labels_local[items[0].dataIndex],
-                data.labels_utc[items[0].dataIndex],
-            );
-            chart.update();
+            chart.setOption(this.buildChartOption(spec, data));
+        });
+    }
+
+    renderPagination(data) {
+        if (!this.paginationNav) {
+            return;
+        }
+
+        if (!data.day_links || data.day_links.length <= 1) {
+            this.paginationNav.hidden = true;
+            return;
+        }
+
+        this.paginationNav.hidden = false;
+        const summary = this.paginationNav.querySelector('.weather-day-pagination-summary');
+        if (summary) {
+            const countLabel = data.count === 1 ? '1 record' : `${data.count} records`;
+            summary.textContent = `${countLabel} · ${data.local_day}`;
+        }
+
+        const list = this.paginationNav.querySelector('.weather-day-pagination');
+        if (!list) {
+            return;
+        }
+
+        const items = [];
+        items.push(`
+            <li class="page-item ${data.has_older ? '' : 'disabled'}">
+                <a class="page-link weather-day-pagination-older"
+                   href="#"
+                   data-day="${data.older_day || ''}"
+                   tabindex="${data.has_older ? '0' : '-1'}"
+                   aria-disabled="${data.has_older ? 'false' : 'true'}"
+                   aria-label="Show older day">Older</a>
+            </li>
+        `);
+
+        data.day_links.forEach((link) => {
+            if (link.is_ellipsis) {
+                items.push(`
+                    <li class="page-item disabled" aria-hidden="true">
+                        <span class="page-link">${link.label}</span>
+                    </li>
+                `);
+                return;
+            }
+            if (link.is_current) {
+                items.push(`
+                    <li class="page-item active" aria-current="date">
+                        <span class="page-link">${link.label}</span>
+                    </li>
+                `);
+                return;
+            }
+            items.push(`
+                <li class="page-item">
+                    <a class="page-link weather-day-pagination-day"
+                       href="#"
+                       data-day="${link.day || ''}"
+                       aria-label="Show ${link.label}">${link.label}</a>
+                </li>
+            `);
+        });
+
+        items.push(`
+            <li class="page-item ${data.has_newer ? '' : 'disabled'}">
+                <a class="page-link weather-day-pagination-newer"
+                   href="#"
+                   data-day="${data.newer_day || ''}"
+                   tabindex="${data.has_newer ? '0' : '-1'}"
+                   aria-disabled="${data.has_newer ? 'false' : 'true'}"
+                   aria-label="Show newer day">Newer</a>
+            </li>
+        `);
+
+        list.innerHTML = items.join('');
+    }
+
+    updateSideNav(data) {
+        this.olderDay = data.older_day || null;
+        this.newerDay = data.newer_day || null;
+
+        this.root.querySelectorAll('.chart-panel-older').forEach((button) => {
+            button.disabled = !data.has_older;
+        });
+        this.root.querySelectorAll('.chart-panel-newer').forEach((button) => {
+            button.disabled = !data.has_newer;
         });
     }
 
     updateControls(data) {
-        this.windowEnd = data.window_end;
-        this.olderEnd = data.older_end;
-        this.newerEnd = data.newer_end;
-        const rangeText = data.count
-            ? `${data.range_label} (${data.count} records)`
-            : data.range_label;
-        this.root.querySelectorAll('.chart-range').forEach((element) => {
-            element.textContent = rangeText;
-        });
-        this.root.querySelectorAll('.chart-scroll-older, .chart-scroll-newer').forEach((button) => {
-            button.disabled = button.classList.contains('chart-scroll-older')
-                ? !data.has_older
-                : !data.has_newer;
-        });
+        this.localDay = data.local_day;
+        this.renderPagination(data);
+        this.updateSideNav(data);
     }
 
-    async loadWindow(end = null) {
+    async loadWindow(explicitDay) {
         if (this.loading) {
             return;
         }
+        const targetDay = explicitDay !== undefined ? explicitDay : this.localDay;
         this.loading = true;
-        this.root.querySelectorAll('.chart-scroll-older, .chart-scroll-newer').forEach((button) => {
+        if (this.paginationNav) {
+            this.paginationNav.querySelectorAll('a.page-link').forEach((link) => {
+                link.setAttribute('aria-disabled', 'true');
+                link.tabIndex = -1;
+            });
+        }
+        this.root.querySelectorAll('.chart-panel-older, .chart-panel-newer').forEach((button) => {
             button.disabled = true;
         });
         try {
-            const data = await this.fetchWindow(end);
+            const data = await this.fetchWindow(targetDay || null);
             this.updateCharts(data);
             this.updateControls(data);
         } catch (error) {
             console.error(error);
-            this.root.querySelectorAll('.chart-range').forEach((element) => {
-                element.textContent = 'Failed to load chart data.';
-            });
+            const summary = this.paginationNav?.querySelector('.weather-day-pagination-summary');
+            if (summary) {
+                summary.textContent = 'Failed to load chart data.';
+            }
         } finally {
             this.loading = false;
         }
-    }
-
-    async scrollOlder() {
-        if (!this.olderEnd) {
-            return;
-        }
-        await this.loadWindow(this.olderEnd);
-    }
-
-    async scrollNewer() {
-        if (!this.newerEnd) {
-            return;
-        }
-        await this.loadWindow(this.newerEnd);
     }
 
     async init() {
@@ -515,9 +698,10 @@ document.querySelectorAll('.city-charts-panel').forEach((panel) => {
     const manager = new CityChartPanel(panel);
     manager.init().catch((error) => {
         console.error(error);
-        panel.querySelectorAll('.chart-range').forEach((element) => {
-            element.textContent = 'Failed to load chart data.';
-        });
+        const summary = panel.querySelector('.weather-day-pagination-summary');
+        if (summary) {
+            summary.textContent = 'Failed to load chart data.';
+        }
     });
 });
 </script>
