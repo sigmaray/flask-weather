@@ -248,6 +248,9 @@ def log_weather_api_request(
         _MAX_REQUESTS,
     )
     _record_weather_api_stat(url, status_code)
+    from app.appsignal_bridge import report_weather_api_failure
+
+    report_weather_api_failure(url, status_code)
 
 
 def log_weather_api_request_from_response(response: requests.Response) -> None:
@@ -315,6 +318,9 @@ def log_app_error(source: str, message: str, exc: BaseException | None = None) -
         },
         _MAX_ERRORS,
     )
+    from app.appsignal_bridge import report_app_error
+
+    report_app_error(source, message, exc)
 
 
 def get_weather_api_requests() -> list[WeatherApiRequestLogEntry]:
