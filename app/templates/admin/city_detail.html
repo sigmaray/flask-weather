@@ -110,12 +110,14 @@
 
 <ul class="nav nav-tabs weather-source-tabs" id="weatherSourceTabs" role="tablist">
     <li class="nav-item">
-        <a class="nav-link {% if active_tab == 'owm' %}active{% endif %}" id="owm-tab" data-toggle="tab" href="#owmPanel" role="tab"
-           aria-controls="owmPanel" aria-selected="{{ 'true' if active_tab == 'owm' else 'false' }}">OpenWeatherMap</a>
+        <a class="nav-link {% if active_tab == 'owm' %}active{% endif %}" id="owm-tab"
+           href="{{ url_for('.details_view', id=city.id, tab='owm', owm_page=owm_pagination.page, om_page=om_pagination.page) }}"
+           role="tab" aria-controls="owmPanel" aria-selected="{{ 'true' if active_tab == 'owm' else 'false' }}">OpenWeatherMap</a>
     </li>
     <li class="nav-item">
-        <a class="nav-link {% if active_tab == 'om' %}active{% endif %}" id="om-tab" data-toggle="tab" href="#omPanel" role="tab"
-           aria-controls="omPanel" aria-selected="{{ 'true' if active_tab == 'om' else 'false' }}">Open-Meteo</a>
+        <a class="nav-link {% if active_tab == 'om' %}active{% endif %}" id="om-tab"
+           href="{{ url_for('.details_view', id=city.id, tab='om', owm_page=owm_pagination.page, om_page=om_pagination.page) }}"
+           role="tab" aria-controls="omPanel" aria-selected="{{ 'true' if active_tab == 'om' else 'false' }}">Open-Meteo</a>
     </li>
 </ul>
 
@@ -344,13 +346,7 @@ function resizeCharts() {
     charts.forEach((chart) => chart.resize());
 }
 
-if (window.jQuery) {
-    window.jQuery('#weatherSourceTabs a[data-toggle="tab"]').on('shown.bs.tab', resizeCharts);
-} else {
-    document.querySelectorAll('#weatherSourceTabs a[data-toggle="tab"]').forEach((tab) => {
-        tab.addEventListener('click', () => window.setTimeout(resizeCharts, 150));
-    });
-}
+window.addEventListener('load', resizeCharts);
 </script>
 {% endif %}
 {% endblock %}
