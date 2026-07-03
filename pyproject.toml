@@ -16,6 +16,7 @@ dependencies = [
     "requests>=2.31",
     "werkzeug>=3.0",
     "gunicorn>=22.0",
+    "redis>=5.0",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +26,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "types-requests>=2.31",
+    "fakeredis>=2.26",
 ]
 
 [build-system]
@@ -69,5 +71,7 @@ module = [
     "wtforms",
     "vcr",
     "vcr.*",
+    "fakeredis",
+    "fakeredis.*",
 ]
 ignore_missing_imports = true

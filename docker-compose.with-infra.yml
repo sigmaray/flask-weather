@@ -1,3 +1,6 @@
+# Local overlay: bundled PostgreSQL and Redis for docker compose up without external infra.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.with-infra.yml up --build
+
 services:
   db:
     image: postgres:16-alpine
@@ -14,24 +17,49 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - default
+
+  redis:
+    image: redis:7.4.2-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis_data:/data
+    networks:
+      - default
 
   web:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/weather
-      SECRET_KEY: dev-secret-change-in-production
+      REDIS_URL: redis://redis:6379/1
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - default
 
   worker:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/weather
-      SECRET_KEY: dev-secret-change-in-production
+      REDIS_URL: redis://redis:6379/1
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       web:
         condition: service_healthy
+    networks:
+      - default
 
 volumes:
   postgres_data:
+  redis_data:

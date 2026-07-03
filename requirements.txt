@@ -10,3 +10,4 @@ apscheduler>=3.10
 requests>=2.31
 werkzeug>=3.0
 gunicorn>=22.0
+redis>=5.0

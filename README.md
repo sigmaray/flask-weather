@@ -258,7 +258,7 @@ migrations/                  # Alembic database migrations
 tests/                       # pytest unit tests
 wsgi.py                      # WSGI entry point
 docker-compose.yml           # web + worker services (external PostgreSQL on infra)
-docker-compose.with-pg.yml   # optional overlay: bundled PostgreSQL for local Docker
+docker-compose.with-infra.yml   # optional overlay: bundled PostgreSQL and Redis for local Docker
 Dockerfile                   # Production image (Gunicorn)
 ```
 

@@ -1,19 +1,45 @@
 from __future__ import annotations
 
 import json
+import logging
 import traceback
 import xml.dom.minidom
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any
 
 import requests
-from sqlalchemy import delete, select
+from redis.exceptions import RedisError
 
-from app.extensions import db
-from app.models import AppErrorLog, WeatherApiRequestLog
+from app.redis_client import get_redis
+
+logger = logging.getLogger(__name__)
 
 _MAX_REQUESTS = 100
 _MAX_ERRORS = 100
+_WEATHER_API_LOG_KEY = "weather_api_request_logs"
+_APP_ERROR_LOG_KEY = "app_error_logs"
+
+
+@dataclass
+class WeatherApiRequestLogEntry:
+    timestamp: datetime
+    method: str
+    url: str
+    client_headers: dict[str, str]
+    server_headers: dict[str, str]
+    response_body: str
+    status_code: int | None
+
+
+@dataclass
+class AppErrorLogEntry:
+    timestamp: datetime
+    source: str
+    message: str
+    exception_type: str | None
+    traceback: str | None
 
 
 def _header_dict(headers: Any) -> dict[str, str]:
@@ -22,19 +48,71 @@ def _header_dict(headers: Any) -> dict[str, str]:
     return {str(key): str(value) for key, value in headers.items()}
 
 
-def _prune[M: WeatherApiRequestLog | AppErrorLog](model: type[M], limit: int) -> None:
-    excess = model.query.count() - limit
-    if excess <= 0:
+def _push_log(key: str, payload: dict[str, Any], max_entries: int) -> None:
+    client = get_redis()
+    if client is None:
         return
-    oldest_ids = (
-        db.session.execute(
-            select(model.id).order_by(model.timestamp.asc()).limit(excess)
-        )
-        .scalars()
-        .all()
+    try:
+        client.lpush(key, json.dumps(payload, default=str))
+        client.ltrim(key, 0, max_entries - 1)
+    except RedisError:
+        logger.warning("Failed to write log entry to Redis key %s", key)
+
+
+def _get_logs[T](key: str, max_entries: int, parser: Callable[[dict[str, Any]], T]) -> list[T]:
+    client = get_redis()
+    if client is None:
+        return []
+    try:
+        raw_entries = client.lrange(key, 0, max_entries - 1)
+    except RedisError:
+        logger.warning("Failed to read log entries from Redis key %s", key)
+        return []
+
+    entries: list[T] = []
+    for raw in raw_entries:
+        try:
+            payload = json.loads(raw)
+            entries.append(parser(payload))
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            continue
+    return entries
+
+
+def _clear_log(key: str) -> None:
+    client = get_redis()
+    if client is None:
+        return
+    try:
+        client.delete(key)
+    except RedisError:
+        logger.warning("Failed to clear Redis log key %s", key)
+
+
+def _parse_timestamp(value: str) -> datetime:
+    return datetime.fromisoformat(value)
+
+
+def _weather_api_request_from_payload(payload: dict[str, Any]) -> WeatherApiRequestLogEntry:
+    return WeatherApiRequestLogEntry(
+        timestamp=_parse_timestamp(str(payload["timestamp"])),
+        method=str(payload["method"]),
+        url=str(payload["url"]),
+        client_headers=dict(payload.get("client_headers") or {}),
+        server_headers=dict(payload.get("server_headers") or {}),
+        response_body=str(payload.get("response_body", "")),
+        status_code=payload.get("status_code"),
     )
-    if oldest_ids:
-        db.session.execute(delete(model).where(model.id.in_(oldest_ids)))
+
+
+def _app_error_from_payload(payload: dict[str, Any]) -> AppErrorLogEntry:
+    return AppErrorLogEntry(
+        timestamp=_parse_timestamp(str(payload["timestamp"])),
+        source=str(payload["source"]),
+        message=str(payload["message"]),
+        exception_type=payload.get("exception_type"),
+        traceback=payload.get("traceback"),
+    )
 
 
 def format_http_body(body: str, headers: dict[str, str] | None = None) -> str:
@@ -73,19 +151,19 @@ def log_weather_api_request(
     response_body: str,
     status_code: int | None,
 ) -> None:
-    entry = WeatherApiRequestLog(
-        timestamp=datetime.now(UTC).replace(tzinfo=None),
-        method=method,
-        url=url,
-        client_headers=client_headers,
-        server_headers=server_headers,
-        response_body=response_body,
-        status_code=status_code,
+    _push_log(
+        _WEATHER_API_LOG_KEY,
+        {
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            "method": method,
+            "url": url,
+            "client_headers": client_headers,
+            "server_headers": server_headers,
+            "response_body": response_body,
+            "status_code": status_code,
+        },
+        _MAX_REQUESTS,
     )
-    db.session.add(entry)
-    db.session.commit()
-    _prune(WeatherApiRequestLog, _MAX_REQUESTS)
-    db.session.commit()
 
 
 def log_weather_api_request_from_response(response: requests.Response) -> None:
@@ -142,43 +220,33 @@ def weather_api_get(url: str, params: dict[str, Any], timeout: int = 15) -> requ
 
 
 def log_app_error(source: str, message: str, exc: BaseException | None = None) -> None:
-    entry = AppErrorLog(
-        timestamp=datetime.now(UTC).replace(tzinfo=None),
-        source=source,
-        message=message,
-        exception_type=type(exc).__name__ if exc is not None else None,
-        traceback=traceback.format_exc() if exc is not None else None,
-    )
-    db.session.add(entry)
-    db.session.commit()
-    _prune(AppErrorLog, _MAX_ERRORS)
-    db.session.commit()
-
-
-def get_weather_api_requests() -> list[WeatherApiRequestLog]:
-    return cast(
-        list[WeatherApiRequestLog],
-        WeatherApiRequestLog.query.order_by(WeatherApiRequestLog.timestamp.desc())
-        .limit(_MAX_REQUESTS)
-        .all(),
+    _push_log(
+        _APP_ERROR_LOG_KEY,
+        {
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            "source": source,
+            "message": message,
+            "exception_type": type(exc).__name__ if exc is not None else None,
+            "traceback": traceback.format_exc() if exc is not None else None,
+        },
+        _MAX_ERRORS,
     )
 
 
-def get_app_errors() -> list[AppErrorLog]:
-    return cast(
-        list[AppErrorLog],
-        AppErrorLog.query.order_by(AppErrorLog.timestamp.desc()).limit(_MAX_ERRORS).all(),
-    )
+def get_weather_api_requests() -> list[WeatherApiRequestLogEntry]:
+    return _get_logs(_WEATHER_API_LOG_KEY, _MAX_REQUESTS, _weather_api_request_from_payload)
+
+
+def get_app_errors() -> list[AppErrorLogEntry]:
+    return _get_logs(_APP_ERROR_LOG_KEY, _MAX_ERRORS, _app_error_from_payload)
 
 
 def clear_weather_api_requests() -> None:
-    db.session.execute(delete(WeatherApiRequestLog))
-    db.session.commit()
+    _clear_log(_WEATHER_API_LOG_KEY)
 
 
 def clear_app_errors() -> None:
-    db.session.execute(delete(AppErrorLog))
-    db.session.commit()
+    _clear_log(_APP_ERROR_LOG_KEY)
 
 
 def clear_all() -> None:

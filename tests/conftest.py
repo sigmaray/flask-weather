@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from unittest.mock import patch
 
+import fakeredis
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
@@ -10,6 +11,14 @@ from flask.testing import FlaskClient
 from app import create_app
 from app.extensions import db
 from app.models import AppSettings, User
+from app.redis_client import reset_redis_client, set_redis_client
+
+
+@pytest.fixture(autouse=True)
+def redis_client() -> Generator[None, None, None]:
+    set_redis_client(fakeredis.FakeRedis(decode_responses=True))
+    yield
+    reset_redis_client()
 
 
 @pytest.fixture(autouse=True)

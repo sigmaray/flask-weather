@@ -6,6 +6,7 @@ services:
       - "5000:5000"
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:-}
       SECRET_KEY: ${SECRET_KEY:-dev-secret-change-in-production}
       FLASK_APP: wsgi:app
       INTERNAL_SCHEDULER_ENABLED: "false"
@@ -24,6 +25,7 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:-}
       SECRET_KEY: ${SECRET_KEY:-dev-secret-change-in-production}
       FLASK_APP: wsgi:app
     command: flask run-worker

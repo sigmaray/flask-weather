@@ -139,6 +139,28 @@ def test_format_http_body_plain_text_unchanged() -> None:
     assert format_http_body(body, {"Content-Type": "text/plain"}) == body
 
 
+def test_logs_graceful_when_redis_unavailable(app) -> None:
+    from app.redis_client import set_redis_client
+
+    set_redis_client(None)
+
+    with app.app_context():
+        from app.app_log import log_app_error, log_weather_api_request
+
+        log_weather_api_request(
+            method="GET",
+            url="https://example.com",
+            client_headers={},
+            server_headers={},
+            response_body="ok",
+            status_code=200,
+        )
+        log_app_error("test.source", "ignored error")
+
+    assert get_weather_api_requests() == []
+    assert get_app_errors() == []
+
+
 def test_weather_api_log_page_formats_json_body(
     auth_client: FlaskClient,
     mock_geocoding,

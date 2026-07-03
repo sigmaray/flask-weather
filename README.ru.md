@@ -258,7 +258,7 @@ migrations/                  # миграции базы данных Alembic
 tests/                       # модульные тесты pytest
 wsgi.py                      # точка входа WSGI
 docker-compose.yml           # сервисы web + worker (внешний PostgreSQL в сети infra)
-docker-compose.with-pg.yml   # опциональный overlay: PostgreSQL для локального Docker
+docker-compose.with-infra.yml   # опциональный overlay: PostgreSQL и Redis для локального Docker
 Dockerfile                   # production-образ (Gunicorn)
 ```
 
