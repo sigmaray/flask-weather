@@ -754,6 +754,38 @@ class WeatherApiLogAdmin(SecureBaseView):
         )
 
 
+class ChartsAdmin(SecureBaseView):
+    @expose("/")
+    def index(self) -> Any:
+        from app.app_log import get_weather_api_load_stats
+
+        raw_hours = request.args.get("hours", "24")
+        try:
+            hours = int(raw_hours)
+        except (TypeError, ValueError):
+            hours = 24
+        hours = max(1, min(hours, 168))
+
+        stats = get_weather_api_load_stats(hours=hours)
+        return self.render(
+            "admin/charts.html",
+            stats=stats,
+            stats_json=json.dumps(stats),
+            hours=hours,
+        )
+
+
+class InfoAdmin(SecureBaseView):
+    @expose("/")
+    def index(self) -> Any:
+        from app.services.archive_info import get_weather_archive_info
+
+        return self.render(
+            "admin/info.html",
+            info=get_weather_archive_info(),
+        )
+
+
 class AppErrorLogAdmin(SecureBaseView):
     @expose("/")
     def index(self) -> Any:

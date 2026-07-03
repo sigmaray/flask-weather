@@ -6,8 +6,9 @@ import traceback
 import xml.dom.minidom
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 from redis.exceptions import RedisError
@@ -20,6 +21,14 @@ _MAX_REQUESTS = 100
 _MAX_ERRORS = 100
 _WEATHER_API_LOG_KEY = "weather_api_request_logs"
 _APP_ERROR_LOG_KEY = "app_error_logs"
+_STATS_KEY_PREFIX = "weather_api_stats"
+_STATS_TTL_SECONDS = 30 * 24 * 3600
+_STATS_PROVIDERS = ("open_meteo", "openweathermap")
+_PROVIDER_LABELS = {
+    "open_meteo": "Open-Meteo",
+    "openweathermap": "OpenWeatherMap",
+    "unknown": "Other",
+}
 
 
 @dataclass
@@ -87,6 +96,80 @@ def _clear_log(key: str) -> None:
         client.delete(key)
     except RedisError:
         logger.warning("Failed to clear Redis log key %s", key)
+
+
+def _provider_from_url(url: str) -> str:
+    host = urlparse(url).netloc.lower()
+    if "open-meteo.com" in host:
+        return "open_meteo"
+    if "openweathermap.org" in host:
+        return "openweathermap"
+    return "unknown"
+
+
+def _stats_bucket(timestamp: datetime | None = None) -> str:
+    ts = timestamp or datetime.now(UTC).replace(tzinfo=None)
+    return ts.strftime("%Y-%m-%dT%H")
+
+
+def _stats_label(bucket: str) -> str:
+    return datetime.fromisoformat(bucket).strftime("%Y-%m-%d %H:00")
+
+
+def _is_successful_status(status_code: int | None) -> bool:
+    return status_code is not None and status_code < 400
+
+
+def _stats_key(provider: str, bucket: str, outcome: str) -> str:
+    return f"{_STATS_KEY_PREFIX}:{provider}:{bucket}:{outcome}"
+
+
+def _record_weather_api_stat(url: str, status_code: int | None) -> None:
+    client = get_redis()
+    if client is None:
+        return
+
+    provider = _provider_from_url(url)
+    outcome = "success" if _is_successful_status(status_code) else "failure"
+    bucket = _stats_bucket()
+    key = _stats_key(provider, bucket, outcome)
+    try:
+        pipe = client.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, _STATS_TTL_SECONDS)
+        pipe.execute()
+    except RedisError:
+        logger.warning("Failed to write weather API stat to Redis key %s", key)
+
+
+def _hour_buckets(hours: int) -> list[str]:
+    now = datetime.now(UTC).replace(tzinfo=None).replace(minute=0, second=0, microsecond=0)
+    return [
+        (now - timedelta(hours=offset)).strftime("%Y-%m-%dT%H")
+        for offset in range(hours - 1, -1, -1)
+    ]
+
+
+def _empty_weather_api_load_stats(hours: int, *, redis_available: bool) -> dict[str, Any]:
+    buckets = _hour_buckets(hours)
+    zero_series = [0] * len(buckets)
+    providers: dict[str, dict[str, Any]] = {}
+    totals: dict[str, dict[str, int]] = {}
+    for provider in _STATS_PROVIDERS:
+        providers[provider] = {
+            "label": _PROVIDER_LABELS[provider],
+            "success": list(zero_series),
+            "failure": list(zero_series),
+        }
+        totals[provider] = {"success": 0, "failure": 0}
+    return {
+        "labels": [_stats_label(bucket) for bucket in buckets],
+        "providers": providers,
+        "totals": totals,
+        "hours": hours,
+        "redis_available": redis_available,
+        "has_data": False,
+    }
 
 
 def _parse_timestamp(value: str) -> datetime:
@@ -164,6 +247,7 @@ def log_weather_api_request(
         },
         _MAX_REQUESTS,
     )
+    _record_weather_api_stat(url, status_code)
 
 
 def log_weather_api_request_from_response(response: requests.Response) -> None:
@@ -249,6 +333,63 @@ def clear_app_errors() -> None:
     _clear_log(_APP_ERROR_LOG_KEY)
 
 
+def clear_weather_api_stats() -> None:
+    client = get_redis()
+    if client is None:
+        return
+    try:
+        for key in client.scan_iter(match=f"{_STATS_KEY_PREFIX}:*"):
+            client.delete(key)
+    except RedisError:
+        logger.warning("Failed to clear weather API stats from Redis")
+
+
+def get_weather_api_load_stats(*, hours: int = 24) -> dict[str, Any]:
+    client = get_redis()
+    if client is None:
+        return _empty_weather_api_load_stats(hours, redis_available=False)
+
+    buckets = _hour_buckets(hours)
+    providers: dict[str, dict[str, Any]] = {}
+    totals: dict[str, dict[str, int]] = {}
+    has_data = False
+
+    try:
+        for provider in _STATS_PROVIDERS:
+            success_series: list[int] = []
+            failure_series: list[int] = []
+            success_total = 0
+            failure_total = 0
+            for bucket in buckets:
+                success = int(client.get(_stats_key(provider, bucket, "success")) or 0)
+                failure = int(client.get(_stats_key(provider, bucket, "failure")) or 0)
+                success_series.append(success)
+                failure_series.append(failure)
+                success_total += success
+                failure_total += failure
+            providers[provider] = {
+                "label": _PROVIDER_LABELS[provider],
+                "success": success_series,
+                "failure": failure_series,
+            }
+            totals[provider] = {"success": success_total, "failure": failure_total}
+            if success_total or failure_total:
+                has_data = True
+    except RedisError:
+        logger.warning("Failed to read weather API stats from Redis")
+        return _empty_weather_api_load_stats(hours, redis_available=False)
+
+    return {
+        "labels": [_stats_label(bucket) for bucket in buckets],
+        "providers": providers,
+        "totals": totals,
+        "hours": hours,
+        "redis_available": True,
+        "has_data": has_data,
+    }
+
+
 def clear_all() -> None:
     clear_weather_api_requests()
     clear_app_errors()
+    clear_weather_api_stats()

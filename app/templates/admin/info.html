@@ -1,0 +1,66 @@
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<div class="card">
+    <div class="card-header">Database overview</div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Entity</th>
+                    <th>Count</th>
+                    <th>Oldest record</th>
+                    <th>Newest record</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Cities</td>
+                    <td>{{ info.cities_count }}</td>
+                    <td class="text-muted">—</td>
+                    <td class="text-muted">—</td>
+                </tr>
+                <tr>
+                    <td>Open-Meteo weather records</td>
+                    <td>{{ info.om_weather_records.count }}</td>
+                    <td>
+                        {% if info.om_weather_records.oldest %}
+                        {{ info.om_weather_records.oldest.strftime('%Y-%m-%d %H:%M:%S') }} UTC
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if info.om_weather_records.newest %}
+                        {{ info.om_weather_records.newest.strftime('%Y-%m-%d %H:%M:%S') }} UTC
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <td>OpenWeatherMap weather records</td>
+                    <td>{{ info.owm_weather_records.count }}</td>
+                    <td>
+                        {% if info.owm_weather_records.oldest %}
+                        {{ info.owm_weather_records.oldest.strftime('%Y-%m-%d %H:%M:%S') }} UTC
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if info.owm_weather_records.newest %}
+                        {{ info.owm_weather_records.newest.strftime('%Y-%m-%d %H:%M:%S') }} UTC
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer text-muted small">
+        Oldest and newest dates are based on <code>recorded_at</code> (UTC).
+    </div>
+</div>
+{% endblock %}

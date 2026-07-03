@@ -1,0 +1,137 @@
+{% extends 'admin/master.html' %}
+
+{% block head %}
+{{ super() }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+    .chart-container {
+        position: relative;
+        height: 360px;
+    }
+    .period-link {
+        margin-right: 0.5rem;
+    }
+    .period-link.active {
+        font-weight: bold;
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
+        <span>Weather API load statistics</span>
+        <div class="mt-1 mt-md-0">
+            {% for option in [6, 24, 168] %}
+            <a
+                class="period-link{% if hours == option %} active{% endif %}"
+                href="{{ url_for('charts.index', hours=option) }}"
+            >Last {{ option }}h</a>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="card-body">
+        {% if not stats.redis_available %}
+        <p class="text-muted mb-0">Redis is not configured. Weather API statistics are unavailable.</p>
+        {% elif not stats.has_data %}
+        <p class="text-muted mb-0">No weather API requests recorded in the selected period.</p>
+        {% else %}
+        <div class="chart-container mb-4">
+            <canvas id="api-load-chart"></canvas>
+        </div>
+        <table class="table table-sm table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Provider</th>
+                    <th class="text-success">Successful</th>
+                    <th class="text-danger">Failed</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for provider_id, provider in stats.providers.items() %}
+                {% set totals = stats.totals[provider_id] %}
+                {% if totals.success or totals.failure %}
+                <tr>
+                    <td>{{ provider.label }}</td>
+                    <td class="text-success">{{ totals.success }}</td>
+                    <td class="text-danger">{{ totals.failure }}</td>
+                    <td>{{ totals.success + totals.failure }}</td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</div>
+
+{% if stats.redis_available and stats.has_data %}
+<script>
+const stats = {{ stats_json | safe }};
+
+const datasets = [];
+const colors = {
+    success: { open_meteo: '#28a745', openweathermap: '#20c997' },
+    failure: { open_meteo: '#dc3545', openweathermap: '#fd7e14' },
+};
+
+for (const [providerId, provider] of Object.entries(stats.providers)) {
+    const successTotal = stats.totals[providerId].success;
+    const failureTotal = stats.totals[providerId].failure;
+    if (!successTotal && !failureTotal) {
+        continue;
+    }
+    datasets.push({
+        label: `${provider.label} — success`,
+        data: provider.success,
+        backgroundColor: colors.success[providerId] || '#28a745',
+        stack: providerId,
+    });
+    datasets.push({
+        label: `${provider.label} — failure`,
+        data: provider.failure,
+        backgroundColor: colors.failure[providerId] || '#dc3545',
+        stack: providerId,
+    });
+}
+
+const ctx = document.getElementById('api-load-chart');
+if (ctx && datasets.length) {
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: stats.labels,
+            datasets,
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    stacked: true,
+                    ticks: {
+                        maxTicksLimit: 12,
+                        autoSkip: true,
+                    },
+                },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    ticks: { precision: 0 },
+                    title: { display: true, text: 'Requests per hour' },
+                },
+            },
+            plugins: {
+                legend: { position: 'bottom' },
+                tooltip: {
+                    mode: 'index',
+                    intersect: false,
+                },
+            },
+        },
+    });
+}
+</script>
+{% endif %}
+{% endblock %}

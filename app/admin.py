@@ -7,7 +7,9 @@ from app.admin_auth import SecureAdminIndexView
 from app.admin_views import (
     AppErrorLogAdmin,
     AppSettingsAdmin,
+    ChartsAdmin,
     CityAdmin,
+    InfoAdmin,
     OmWeatherRecordAdmin,
     OwmWeatherRecordAdmin,
     SchedulerAdmin,
@@ -28,6 +30,7 @@ def init_admin(app: Flask) -> None:
         index_view=SecureAdminIndexView(),
     )
     admin.add_view(ToolsAdmin(name="Tools", endpoint="tools"))
+    admin.add_view(InfoAdmin(name="Info", endpoint="info"))
     admin.add_view(UserAdmin(User, db.session, name="Users", endpoint="users"))
     admin.add_view(CityAdmin(City, db.session, name="Cities", endpoint="admin_cities"))
     admin.add_view(
@@ -56,5 +59,6 @@ def init_admin(app: Flask) -> None:
     )
     admin.add_view(SchedulerAdmin(name="Background Tasks", endpoint="scheduler"))
     admin.add_view(WeatherMapAdmin(name="Map", endpoint="weather_map"))
+    admin.add_view(ChartsAdmin(name="Charts", endpoint="charts"))
     admin.add_view(WeatherApiLogAdmin(name="API Requests", endpoint="weather_api_log"))
     admin.add_view(AppErrorLogAdmin(name="Error Log", endpoint="app_error_log"))

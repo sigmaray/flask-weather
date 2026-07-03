@@ -12,6 +12,10 @@ test.describe("Admin navigation", () => {
     await expect(page.getByRole("heading", { name: "Tools" })).toBeVisible();
     await expect(page.getByText("Weather fetch")).toBeVisible();
 
+    await page.getByRole("link", { name: "Info", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/info/);
+    await expect(page.getByText("Database overview")).toBeVisible();
+
     await page.getByRole("link", { name: "Users", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/users/);
     await expect(page.getByRole("columnheader", { name: /Username/ })).toBeVisible();
@@ -37,6 +41,10 @@ test.describe("Admin navigation", () => {
     await page.getByRole("link", { name: "Map", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/weather_map/);
     await expect(page.getByRole("heading", { name: "Weather map" })).toBeVisible();
+
+    await page.getByRole("link", { name: "Charts", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/charts/);
+    await expect(page.getByText("Weather API load statistics")).toBeVisible();
 
     await page.getByRole("link", { name: "API Requests", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/weather_api_log/);

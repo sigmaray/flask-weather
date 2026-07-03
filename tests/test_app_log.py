@@ -5,7 +5,13 @@ from unittest.mock import MagicMock
 import pytest
 from flask.testing import FlaskClient
 
-from app.app_log import format_http_body, get_app_errors, get_weather_api_requests
+from app.app_log import (
+    format_http_body,
+    get_app_errors,
+    get_weather_api_load_stats,
+    get_weather_api_requests,
+    log_weather_api_request,
+)
 from app.models import City
 
 
@@ -188,3 +194,87 @@ def test_weather_api_log_page_formats_json_body(
         {"Content-Type": "application/json"},
     )
     assert '\n  "timezone"' in formatted
+
+
+def test_charts_page_requires_auth(client: FlaskClient) -> None:
+    response = client.get("/admin/charts/")
+    assert response.status_code == 302
+    assert "/auth/login" in response.location
+
+
+def test_charts_page_empty(auth_client: FlaskClient) -> None:
+    response = auth_client.get("/admin/charts/")
+    assert response.status_code == 200
+    assert b"Weather API load statistics" in response.data
+    assert b"No weather API requests recorded" in response.data
+
+
+def test_charts_page_shows_stats_after_fetch(
+    auth_client: FlaskClient,
+    mock_geocoding,
+    mock_weather_api,
+    app,
+) -> None:
+    with app.app_context():
+        city = City(name="Paris", country="France")
+        from app.extensions import db
+
+        db.session.add(city)
+        db.session.commit()
+
+        from app.services.weather import fetch_weather_for_city
+
+        fetch_weather_for_city(city)
+
+    response = auth_client.get("/admin/charts/")
+    assert response.status_code == 200
+    assert b"api-load-chart" in response.data
+    assert b"Open-Meteo" in response.data
+
+    stats = get_weather_api_load_stats(hours=24)
+    assert stats["has_data"] is True
+    assert stats["totals"]["open_meteo"]["success"] == 1
+    assert stats["totals"]["open_meteo"]["failure"] == 0
+
+
+def test_weather_api_load_stats_records_success_and_failure() -> None:
+    log_weather_api_request(
+        method="GET",
+        url="https://api.open-meteo.com/v1/forecast",
+        client_headers={},
+        server_headers={},
+        response_body="ok",
+        status_code=200,
+    )
+    log_weather_api_request(
+        method="GET",
+        url="https://api.openweathermap.org/data/2.5/weather",
+        client_headers={},
+        server_headers={},
+        response_body="error",
+        status_code=503,
+    )
+    log_weather_api_request(
+        method="GET",
+        url="https://api.open-meteo.com/v1/forecast",
+        client_headers={},
+        server_headers={},
+        response_body="timeout",
+        status_code=None,
+    )
+
+    stats = get_weather_api_load_stats(hours=24)
+    assert stats["totals"]["open_meteo"]["success"] == 1
+    assert stats["totals"]["open_meteo"]["failure"] == 1
+    assert stats["totals"]["openweathermap"]["success"] == 0
+    assert stats["totals"]["openweathermap"]["failure"] == 1
+
+
+def test_charts_page_when_redis_unavailable(auth_client: FlaskClient, app) -> None:
+    from app.redis_client import set_redis_client
+
+    set_redis_client(None)
+
+    response = auth_client.get("/admin/charts/")
+    assert response.status_code == 200
+    assert b"Redis is not configured" in response.data
