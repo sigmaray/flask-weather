@@ -40,7 +40,7 @@ jobs:
         run: ruff check .
 
       - name: Mypy
-        run: mypy app wsgi.py
+        run: mypy app wsgi.py __appsignal__.py
 
       - name: Pytest
         env:

@@ -10,6 +10,10 @@ services:
       SECRET_KEY: ${SECRET_KEY:-dev-secret-change-in-production}
       FLASK_APP: wsgi:app
       INTERNAL_SCHEDULER_ENABLED: "false"
+      APPSIGNAL_PUSH_API_KEY: ${APPSIGNAL_PUSH_API_KEY:-}
+      APPSIGNAL_APP_NAME: ${APPSIGNAL_APP_NAME:-}
+      APPSIGNAL_APP_ENV: ${APPSIGNAL_APP_ENV:-production}
+      APPSIGNAL_RUNNING_IN_CONTAINER: ${APPSIGNAL_RUNNING_IN_CONTAINER:-true}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
       interval: 30s
@@ -28,6 +32,10 @@ services:
       REDIS_URL: ${REDIS_URL:-}
       SECRET_KEY: ${SECRET_KEY:-dev-secret-change-in-production}
       FLASK_APP: wsgi:app
+      APPSIGNAL_PUSH_API_KEY: ${APPSIGNAL_PUSH_API_KEY:-}
+      APPSIGNAL_APP_NAME: ${APPSIGNAL_APP_NAME:-}
+      APPSIGNAL_APP_ENV: ${APPSIGNAL_APP_ENV:-production}
+      APPSIGNAL_RUNNING_IN_CONTAINER: ${APPSIGNAL_RUNNING_IN_CONTAINER:-true}
     command: flask run-worker
     depends_on:
       web:

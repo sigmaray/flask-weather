@@ -24,12 +24,14 @@
 | **Админ-интерфейс** | CRUD для городов и пользователей, настройки, инструменты, статус планировщика, карта погоды, логи API и ошибок |
 | **CLI** | Управление пользователями и городами, ручной запрос погоды |
 | **Тестирование** | Модульные тесты pytest, e2e-тесты Playwright, CI в GitHub Actions |
+| **Мониторинг** | Опциональная интеграция [AppSignal](https://appsignal.com) (ошибки, производительность, метрики хоста) |
 
 ## Стек технологий
 
 - **Бэкенд:** Python 3.12, Flask, SQLAlchemy, Alembic, Flask-Login, Flask-Admin, APScheduler, Gunicorn
 - **База данных:** PostgreSQL 16
 - **Внешние API:** Open-Meteo (прогноз + геокодирование), Nominatim (обратное геокодирование)
+- **Мониторинг (опционально):** AppSignal с OpenTelemetry-инструментацией (Flask, SQLAlchemy, Redis, Requests)
 - **Инструменты:** ruff, mypy, pytest, Docker Compose
 - **E2E:** Playwright (TypeScript)
 
@@ -103,6 +105,10 @@ cp .env.example .env
 | `INTERNAL_SCHEDULER_ENABLED` | `false` | Установите `true`, чтобы запускать APScheduler внутри web-процесса (локальная разработка). В Docker остаётся `false`, сбор погоды выполняет сервис `worker` |
 | `FLASK_DEBUG` | — | Установите `1` для режима отладки Flask (только локально) |
 | `FLASK_APP` | `wsgi:app` | Обязательна для команд Flask CLI |
+| `APPSIGNAL_PUSH_API_KEY` | — | Опционально. Push API key AppSignal — мониторинг включается только если заданы **и** этот ключ, **и** `APPSIGNAL_APP_NAME` |
+| `APPSIGNAL_APP_NAME` | — | Опционально. Имя приложения в дашборде AppSignal |
+| `APPSIGNAL_APP_ENV` | `development` (по умолчанию в AppSignal) | Опционально. Метка окружения в AppSignal (например `production`, `staging`) |
+| `APPSIGNAL_RUNNING_IN_CONTAINER` | `true` в Docker Compose | Опционально. Подсказка для метрик хоста AppSignal при запуске в контейнере |
 
 Экспортируйте переменные или загрузите `.env` перед запуском команд:
 
@@ -137,6 +143,40 @@ flask run-worker
 ```
 
 > **Фоновый сбор погоды.** Docker Compose выполняет опрос погоды в отдельном контейнере **worker** (`flask run-worker`). Для локальной разработки запустите `flask run-worker` во втором терминале (как в production) или установите `INTERNAL_SCHEDULER_ENABLED=true`, чтобы использовать встроенный APScheduler в web-процессе.
+
+## Мониторинг AppSignal (опционально)
+
+В приложении есть опциональная интеграция с [AppSignal](https://appsignal.com) для отслеживания ошибок и производительности. **Данные в AppSignal не отправляются, пока в `.env` не заданы оба параметра:** `APPSIGNAL_PUSH_API_KEY` и `APPSIGNAL_APP_NAME` (или они не переданы через переменные окружения).
+
+### Настройка
+
+1. Создайте приложение в [дашборде AppSignal](https://appsignal.com) и скопируйте Push API key.
+2. Добавьте в `.env`:
+
+```bash
+APPSIGNAL_PUSH_API_KEY=ваш-push-api-key
+APPSIGNAL_APP_NAME=flask-weather
+APPSIGNAL_APP_ENV=production
+```
+
+3. Перезапустите приложение (или снова выполните `docker compose up`). Переменные подхватывают и **web**, и **worker** — Docker Compose пробрасывает их в оба сервиса.
+
+`wsgi.py` загружает `.env`, запускает AppSignal и только затем импортирует Flask (это требование AppSignal). Конфигурация клиента — в `__appsignal__.py` в корне проекта.
+
+### Что отслеживается
+
+| Процесс | Автоматическая инструментация |
+|---------|-------------------------------|
+| **web** (Gunicorn) | HTTP-эндпоинты, Flask, Jinja2, SQLAlchemy/PostgreSQL, Redis, исходящий HTTP (API погоды) |
+| **worker** (`flask run-worker`) | SQLAlchemy/PostgreSQL, Redis, исходящий HTTP, необработанные исключения |
+
+Worker не обслуживает HTTP, поэтому цикл опроса погоды не появляется как Flask action. Запросы к БД, внешним API и падения процесса всё равно попадают в AppSignal.
+
+### Заметки
+
+- **Тесты:** pytest импортирует `create_app` напрямую и не загружает `wsgi.py`, поэтому AppSignal не стартует в unit-тестах и CI.
+- **Секреты:** не коммитьте `APPSIGNAL_PUSH_API_KEY` в git; храните в `.env` или секретах деплоя.
+- **Документация:** [установка AppSignal для Python](https://docs.appsignal.com/python/installation), [инструментация Flask](https://docs.appsignal.com/python/instrumentations/flask.html).
 
 ## Панель администратора
 
@@ -207,7 +247,7 @@ flask run-worker --once    # один цикл опроса и выход
 
 ```bash
 ruff check .
-mypy app wsgi.py
+mypy app wsgi.py __appsignal__.py
 ```
 
 ### Модульные тесты
@@ -256,7 +296,8 @@ app/
 e2e/                         # тесты Playwright (TypeScript)
 migrations/                  # миграции базы данных Alembic
 tests/                       # модульные тесты pytest
-wsgi.py                      # точка входа WSGI
+__appsignal__.py             # конфигурация клиента AppSignal (опционально, из env)
+wsgi.py                      # точка входа WSGI (загрузка .env, запуск AppSignal)
 docker-compose.yml           # сервисы web + worker (внешний PostgreSQL в сети infra)
 docker-compose.with-infra.yml   # опциональный overlay: PostgreSQL и Redis для локального Docker
 Dockerfile                   # production-образ (Gunicorn)
@@ -275,3 +316,4 @@ GitHub Actions (`.github/workflows/ci.yml`) запускается при push/P
 - Используйте управляемый экземпляр PostgreSQL и соответствующий `DATABASE_URL`. Для общего экземпляра PostgreSQL 16 на VPS (один сервер, несколько Docker-приложений) см. [docs/example-postgresql-docker-compose/README.md](docs/example-postgresql-docker-compose/README.md).
 - Docker-образ выполняет `flask db upgrade` перед запуском Gunicorn.
 - Логи API и ошибок хранятся в **PostgreSQL** (последние 100 записей каждого типа) и доступны как web-, так и worker-процессу.
+- Для опционального мониторинга задайте `APPSIGNAL_PUSH_API_KEY` и `APPSIGNAL_APP_NAME` (см. [Мониторинг AppSignal](#мониторинг-appsignal-опционально)).

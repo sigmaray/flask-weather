@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY migrations ./migrations
-COPY wsgi.py ./
+COPY __appsignal__.py wsgi.py ./
 RUN pip install --no-cache-dir --no-deps . \
     && chown -R app:app /app
 
