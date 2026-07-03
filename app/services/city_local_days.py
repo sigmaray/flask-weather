@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, select
 
 from app.extensions import db
 from app.models import OmWeatherRecord, OwmWeatherRecord
@@ -127,7 +127,10 @@ def local_day_to_utc_bounds(
     return start_utc, end_utc
 
 
-def record_local_day(record: OmWeatherRecord | OwmWeatherRecord, tz: timezone | ZoneInfo | None = None) -> date:
+def record_local_day(
+    record: OmWeatherRecord | OwmWeatherRecord,
+    tz: timezone | ZoneInfo | None = None,
+) -> date:
     if isinstance(record, OmWeatherRecord):
         if tz is not None:
             return record.recorded_at.replace(tzinfo=UTC).astimezone(tz).date()
@@ -171,7 +174,7 @@ def _records_for_local_day(
     tz: timezone | ZoneInfo,
 ) -> list[Any]:
     start_utc, end_utc = local_day_to_utc_bounds(local_day, tz)
-    
+
     margin = timedelta(hours=14)
     candidates = (
         model.query.filter(
