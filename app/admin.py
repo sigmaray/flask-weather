@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from flask import Flask
 from flask_admin import Admin
+from flask_admin.theme import Bootstrap4Theme
 
 from app.admin_auth import SecureAdminIndexView
 from app.admin_views import (
@@ -28,6 +29,7 @@ def init_admin(app: Flask) -> None:
         name="Weather Admin",
         url="/admin",
         index_view=SecureAdminIndexView(),
+        theme=Bootstrap4Theme(fluid=True),
     )
     admin.add_view(ToolsAdmin(name="Tools", endpoint="tools"))
     admin.add_view(InfoAdmin(name="Info", endpoint="info"))
