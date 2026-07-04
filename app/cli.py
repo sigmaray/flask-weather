@@ -150,8 +150,10 @@ def register_cli(app: Flask) -> None:
         """Fetch weather for all cities that are due."""
         from app.services.weather import fetch_due_cities
 
+        start = time.perf_counter()
         records = fetch_due_cities()
-        click.echo(f"Fetched weather for {len(records)} cities.")
+        elapsed = time.perf_counter() - start
+        click.echo(f"Fetched weather for {len(records)} cities in {elapsed:.2f}s.")
 
     @app.cli.command("run-worker")
     @click.option(
@@ -183,15 +185,19 @@ def register_cli(app: Flask) -> None:
         signal.signal(signal.SIGINT, stop)
 
         if once:
+            start = time.perf_counter()
             records = fetch_due_cities()
-            click.echo(f"Fetched weather for {len(records)} cities.")
+            elapsed = time.perf_counter() - start
+            click.echo(f"Fetched weather for {len(records)} cities in {elapsed:.2f}s.")
             return
 
         click.echo(f"Weather worker started (interval={interval}s).")
 
         while running:
+            start = time.perf_counter()
             records = fetch_due_cities()
-            click.echo(f"Fetched weather for {len(records)} cities.")
+            elapsed = time.perf_counter() - start
+            click.echo(f"Fetched weather for {len(records)} cities in {elapsed:.2f}s.")
 
             for _ in range(interval):
                 if not running:

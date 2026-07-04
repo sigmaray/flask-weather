@@ -133,7 +133,7 @@ def record_local_day(
 ) -> date:
     if isinstance(record, OmWeatherRecord):
         if tz is not None:
-            return record.recorded_at.replace(tzinfo=UTC).astimezone(tz).date()
+            return cast(date, record.recorded_at.replace(tzinfo=UTC).astimezone(tz).date())
         if record.observed_at_local is not None:
             return cast(date, record.observed_at_local.date())
         return cast(date, record.recorded_at.date())
@@ -141,7 +141,7 @@ def record_local_day(
     if local_dt is not None:
         return local_dt.date()
     if tz is not None:
-        return record.recorded_at.replace(tzinfo=UTC).astimezone(tz).date()
+        return cast(date, record.recorded_at.replace(tzinfo=UTC).astimezone(tz).date())
     return cast(date, record.recorded_at.date())
 
 

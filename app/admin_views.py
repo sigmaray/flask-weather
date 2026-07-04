@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import date
 from typing import Any
 
@@ -519,8 +520,10 @@ class ToolsAdmin(SecureBaseView):
     def fetch_weather(self) -> Response:
         from app.services.weather import fetch_due_cities
 
+        start = time.perf_counter()
         records = fetch_due_cities()
-        flash(f"Fetched weather for {len(records)} cities.", "success")
+        elapsed = time.perf_counter() - start
+        flash(f"Fetched weather for {len(records)} cities in {elapsed:.2f}s.", "success")
         return redirect(url_for(".index"))
 
     @expose("/seed-cities/", methods=["POST"])

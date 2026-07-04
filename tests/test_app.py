@@ -325,7 +325,7 @@ def test_fetch_weather_tools_by_coordinates(
         city_id = city.id
 
     response = auth_client.post("/admin/tools/fetch-weather/", follow_redirects=True)
-    assert b"Fetched weather for 1 cities" in response.data
+    assert b"Fetched weather for 1 cities in" in response.data
     with auth_client.application.app_context():
         records = OmWeatherRecord.query.filter_by(city_id=city_id).all()
         assert len(records) == 1
@@ -350,7 +350,7 @@ def test_fetch_weather_tools_by_name_country(
         city_id = city.id
 
     response = auth_client.post("/admin/tools/fetch-weather/", follow_redirects=True)
-    assert b"Fetched weather for 1 cities" in response.data
+    assert b"Fetched weather for 1 cities in" in response.data
     with auth_client.application.app_context():
         records = OmWeatherRecord.query.filter_by(city_id=city_id).all()
         assert len(records) == 1
@@ -423,7 +423,7 @@ def test_fetch_weather_persists_coordinates(
         city_id = city.id
 
     response = auth_client.post("/admin/tools/fetch-weather/", follow_redirects=True)
-    assert b"Fetched weather for 1 cities" in response.data
+    assert b"Fetched weather for 1 cities in" in response.data
     with auth_client.application.app_context():
         city = db.session.get(City, city_id)
         assert city is not None
@@ -545,4 +545,4 @@ def test_run_worker_once(
 
     result = runner.invoke(args=["run-worker", "--once"])
     assert result.exit_code == 0
-    assert "Fetched weather for 1 cities." in result.output
+    assert "Fetched weather for 1 cities in" in result.output
