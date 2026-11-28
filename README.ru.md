@@ -43,24 +43,31 @@
 
 ## Быстрый старт (Docker)
 
-Самый быстрый способ запустить всё — базу данных, веб-приложение и фоновый worker:
+Чтобы локально запустить веб-приложение, worker, PostgreSQL и Redis, используйте overlay с локальной инфраструктурой. Основной `docker-compose.yml` требует существующую базу PostgreSQL и внешнюю Docker-сеть `infra`.
 
 ```bash
-docker compose up --build
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/weather
+docker compose -f docker-compose.yml -f docker-compose.with-infra.yml up --build
 ```
 
 Стек поднимает два процесса приложения: **web** (HTTP и админка) и **worker** (периодический сбор погоды через `flask run-worker`). На web отключён встроенный планировщик (`INTERNAL_SCHEDULER_ENABLED=false`), поэтому Gunicorn может использовать несколько workers без дублирования запросов.
 
-При первом запуске контейнер автоматически применяет миграции. Затем создайте пользователя (в другом терминале, пока стек работает):
+Когда контейнер web станет healthy, примените миграции:
 
 ```bash
-docker compose exec web flask users-create
+docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask db upgrade
+```
+
+Затем создайте пользователя (в другом терминале, пока стек работает):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask users-create
 ```
 
 Или создайте тестового пользователя `admin` / `admin`:
 
 ```bash
-docker compose exec web flask users-seed
+docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask users-seed
 ```
 
 Откройте [http://localhost:5000](http://localhost:5000), войдите в систему и перейдите в **Tools → Seed test cities**, чтобы заполнить базу примерами.
@@ -191,8 +198,8 @@ Worker не обслуживает HTTP, поэтому цикл опроса п
 | **Settings** | Глобальный интервал проверки по умолчанию (в минутах) |
 | **Background Tasks** | Список задач планировщика и их статус |
 | **Map** | Карта Leaflet с последней температурой по каждому городу |
-| **API Requests** | Лог исходящих HTTP-запросов к API погоды и геокодирования (последние 100, в БД) |
-| **Error Log** | Лог ошибок приложения (последние 100, в БД) |
+| **API Requests** | Лог исходящих HTTP-запросов к API погоды и геокодирования (последние 100, в Redis при его настройке) |
+| **Error Log** | Лог ошибок приложения (последние 100, в Redis при его настройке) |
 
 ### Добавление города
 
@@ -305,7 +312,7 @@ Dockerfile                   # production-образ (Gunicorn)
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) запускается при push/PR в `main`:
+GitHub Actions (`.github/workflows/ci.yml`) запускается при каждом push и pull request:
 
 1. **lint-and-test** — ruff, mypy, pytest с покрытием (сервис PostgreSQL)
 2. **e2e** — запуск приложения, создание пользователя, Playwright с кэшированными ответами API через VCR
@@ -314,6 +321,6 @@ GitHub Actions (`.github/workflows/ci.yml`) запускается при push/P
 
 - Задайте надёжный `SECRET_KEY`.
 - Используйте управляемый экземпляр PostgreSQL и соответствующий `DATABASE_URL`. Для общего экземпляра PostgreSQL 16 на VPS (один сервер, несколько Docker-приложений) см. [docs/example-postgresql-docker-compose/README.md](docs/example-postgresql-docker-compose/README.md).
-- Docker-образ выполняет `flask db upgrade` перед запуском Gunicorn.
-- Логи API и ошибок хранятся в **PostgreSQL** (последние 100 записей каждого типа) и доступны как web-, так и worker-процессу.
+- Перед использованием новой базы примените миграции командой `flask db upgrade`; Docker-образ не запускает миграции автоматически.
+- Логи API и ошибок хранятся в **Redis** (последние 100 записей каждого типа), если задан `REDIS_URL`. Без Redis журналирование отключено. Overlay локальной инфраструктуры настраивает Redis для web- и worker-процессов.
 - Для опционального мониторинга задайте `APPSIGNAL_PUSH_API_KEY` и `APPSIGNAL_APP_NAME` (см. [Мониторинг AppSignal](#мониторинг-appsignal-опционально)).

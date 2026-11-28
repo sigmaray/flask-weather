@@ -43,24 +43,31 @@ There is no public sign-up: users are created only via the CLI or admin tools.
 
 ## Quick start (Docker)
 
-The fastest way to run everything — database, web app, and background worker:
+To run the web app, worker, PostgreSQL, and Redis locally, use the bundled infrastructure overlay. The base `docker-compose.yml` expects an existing PostgreSQL database and an external Docker network named `infra`.
 
 ```bash
-docker compose up --build
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/weather
+docker compose -f docker-compose.yml -f docker-compose.with-infra.yml up --build
 ```
 
 The stack runs two application processes: **web** (HTTP + admin UI) and **worker** (periodic weather fetching via `flask run-worker`). The web service disables the in-process scheduler (`INTERNAL_SCHEDULER_ENABLED=false`) so Gunicorn can use multiple workers without duplicating fetches.
 
-On first start the web container runs migrations automatically. Then create a user (in another terminal, with the stack running):
+Apply database migrations once the web container is healthy:
 
 ```bash
-docker compose exec web flask users-create
+docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask db upgrade
+```
+
+Then create a user (in another terminal, with the stack running):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask users-create
 ```
 
 Or seed a dev user `admin` / `admin`:
 
 ```bash
-docker compose exec web flask users-seed
+docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask users-seed
 ```
 
 Open [http://localhost:5000](http://localhost:5000), sign in, and go to **Tools → Seed test cities** to populate sample data.
@@ -191,8 +198,8 @@ After login you land on the **Cities** list. All sections live under `/admin`:
 | **Settings** | Global default check interval (minutes) |
 | **Background Tasks** | Scheduler job list and status |
 | **Map** | Leaflet map with latest temperature per city |
-| **API Requests** | Log of outbound weather/geocoding HTTP calls (last 100, in database) |
-| **Error Log** | Log of application errors (last 100, in database) |
+| **API Requests** | Log of outbound weather/geocoding HTTP calls (last 100, in Redis when configured) |
+| **Error Log** | Log of application errors (last 100, in Redis when configured) |
 
 ### Adding a city
 
@@ -305,7 +312,7 @@ Dockerfile                   # Production image (Gunicorn)
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on push/PR to `main`:
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
 
 1. **lint-and-test** — ruff, mypy, pytest with coverage (PostgreSQL service)
 2. **e2e** — starts the app, seeds a user, runs Playwright with VCR-cached API responses
@@ -314,6 +321,6 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on push/PR to `main`:
 
 - Set a strong `SECRET_KEY`.
 - Use a managed PostgreSQL instance and set `DATABASE_URL` accordingly. For a shared PostgreSQL 16 setup on a VPS (one instance, multiple Docker apps), see [docs/example-postgresql-docker-compose/README.md](docs/example-postgresql-docker-compose/README.md).
-- The Docker image runs `flask db upgrade` before Gunicorn on startup.
-- API and error logs are stored in **PostgreSQL** (last 100 entries per log) and shared across web and worker processes.
+- Apply migrations with `flask db upgrade` before using a new database; the Docker image does not run migrations automatically.
+- API and error logs are stored in **Redis** (last 100 entries per log) when `REDIS_URL` is configured. Without Redis, these logs are disabled. The bundled infrastructure overlay configures Redis for both web and worker processes.
 - For optional monitoring, set `APPSIGNAL_PUSH_API_KEY` and `APPSIGNAL_APP_NAME` (see [AppSignal monitoring](#appsignal-monitoring-optional)).
