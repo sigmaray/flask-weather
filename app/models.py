@@ -57,6 +57,7 @@ class AppSettings(db.Model):  # type: ignore[name-defined,misc]
 
 class City(db.Model):  # type: ignore[name-defined,misc]
     __tablename__ = "cities"
+    __table_args__ = (db.Index("ix_cities_name_country", "name", "country"),)
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=True)
@@ -124,6 +125,7 @@ class OmWeatherRecord(db.Model):  # type: ignore[name-defined,misc]
             "observed_at_local",
             name="uq_om_weather_records_city_observed_at",
         ),
+        db.Index("ix_om_weather_records_city_recorded_at", "city_id", "recorded_at"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -182,6 +184,7 @@ class OwmWeatherRecord(db.Model):  # type: ignore[name-defined,misc]
             "observed_at",
             name="uq_owm_weather_records_city_observed_at",
         ),
+        db.Index("ix_owm_weather_records_city_recorded_at", "city_id", "recorded_at"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
