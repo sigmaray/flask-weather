@@ -34,8 +34,12 @@ test.describe("Cities", () => {
     await page.getByLabel("Country").fill("Germany");
     await page.getByRole("button", { name: "Save", exact: true }).click();
 
-    await page.goto(`/admin/admin_cities/?search=${encodeURIComponent(cityName)}`);
-    const row = page.getByRole("row", { name: new RegExp(cityName) });
+    // Flask-Admin may redirect to a detail page after creating a model. Load
+    // the unfiltered list and check the newest row (cities are sorted by id
+    // descending) instead of relying on its version-specific search URL.
+    await page.goto("/admin/admin_cities/");
+    const row = page.getByRole("row").filter({ hasText: cityName });
+    await expect(row).toBeVisible();
     await expect(row).toContainText("Germany");
   });
 
