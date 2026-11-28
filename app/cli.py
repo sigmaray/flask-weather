@@ -155,6 +155,102 @@ def register_cli(app: Flask) -> None:
         elapsed = time.perf_counter() - start
         click.echo(f"Fetched weather for {len(records)} cities in {elapsed:.2f}s.")
 
+    @app.cli.command("weather-dedupe")
+    @click.option(
+        "--provider",
+        type=click.Choice(["open-meteo", "openweathermap", "all"]),
+        default="all",
+        show_default=True,
+        help="Weather provider to inspect.",
+    )
+    @click.option(
+        "--max-gap-minutes",
+        type=click.IntRange(min=1),
+        default=5,
+        show_default=True,
+        help="Maximum time between identical neighboring records in one run.",
+    )
+    @click.option("--apply", "apply_changes", is_flag=True, help="Delete redundant records.")
+    @click.option("--yes", "skip_confirmation", is_flag=True, help="Skip delete confirmation.")
+    def weather_dedupe(
+        provider: str,
+        max_gap_minutes: int,
+        apply_changes: bool,
+        skip_confirmation: bool,
+    ) -> None:
+        """Find redundant neighboring weather records; deletion is opt-in."""
+        from datetime import timedelta
+
+        from app.services.weather_dedupe import (
+            delete_weather_records,
+            find_redundant_weather_records,
+        )
+
+        providers = ["open-meteo", "openweathermap"] if provider == "all" else [provider]
+        candidates: dict[str, list[int]] = {}
+        try:
+            for provider_name in providers:
+                click.echo(f"Scanning {provider_name}...")
+
+                def report_scan(scanned: int, found: int, name: str = provider_name) -> None:
+                    click.echo(
+                        f"\rScanning {name}: {scanned:,} records checked, "
+                        f"{found:,} redundant candidates",
+                        nl=False,
+                    )
+
+                ids = find_redundant_weather_records(
+                    provider_name,
+                    timedelta(minutes=max_gap_minutes),
+                    progress=report_scan,
+                )
+                click.echo()
+                candidates[provider_name] = ids
+                click.echo(f"{provider_name}: {len(ids)} redundant record(s) found.")
+
+            if not apply_changes:
+                click.echo("Dry run only. Use --apply to delete the redundant records.")
+                return
+
+            total_found = sum(map(len, candidates.values()))
+            if not total_found:
+                click.echo("No records to delete.")
+                return
+            if not skip_confirmation and not click.confirm(
+                f"Delete {total_found} redundant weather record(s)?"
+            ):
+                click.echo("Aborted.")
+                return
+
+            for provider_name, ids in candidates.items():
+                click.echo(f"Deleting {provider_name}...")
+
+                def report_deletion(
+                    processed: int,
+                    total: int,
+                    name: str = provider_name,
+                ) -> None:
+                    click.echo(
+                        f"\rDeleting {name}: {processed:,}/{total:,} candidates processed",
+                        nl=False,
+                    )
+
+                deleted = delete_weather_records(
+                    provider_name,
+                    ids,
+                    progress=report_deletion,
+                )
+                click.echo()
+                click.echo(f"{provider_name}: deleted {deleted} record(s).")
+        except KeyboardInterrupt:
+            db.session.rollback()
+            click.echo()
+            click.echo(
+                "Interrupted. The current transaction was rolled back; deletions committed "
+                "for earlier providers, if any, remain in place."
+            )
+            raise click.exceptions.Exit(130) from None
+
     @app.cli.command("run-worker")
     @click.option(
         "--interval",

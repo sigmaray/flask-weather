@@ -243,6 +243,17 @@ flask cities-show     # list cities with coordinates and intervals
 
 ### Weather
 
+Find neighboring records with identical measurements within five minutes:
+
+```bash
+flask weather-dedupe                         # report candidates only
+flask weather-dedupe --provider open-meteo   # inspect one provider
+flask weather-dedupe --apply                 # ask for confirmation, then delete
+flask weather-dedupe --apply --yes            # delete without interactive confirmation
+```
+
+The command compares every weather measurement field separately for each city and provider, reporting scan progress every two seconds or 10,000 records. It compresses only neighboring identical records no more than `--max-gap-minutes` apart (5 by default), retaining the first and last record in each run to preserve its time boundaries. Larger gaps are left alone. Without `--apply`, the database is unchanged. Deletions are committed in batches of 1,000. `Ctrl+C` stops scanning without changes; interrupting deletion rolls back the current batch while previously committed batches remain deleted.
+
 ```bash
 flask fetch-weather        # fetch for all cities that are currently due
 flask om-weather-clear     # delete all Open-Meteo records (-y to skip confirmation)
