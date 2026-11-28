@@ -268,7 +268,11 @@ task lint
 task types
 task test
 task test:e2e                   # app must already be running
+task ci:act:compose             # run only the Docker Compose CI job locally
+task ci:act                     # run the full GitHub Actions workflow locally
 ```
+
+The `act` tasks require [act](https://github.com/nektos/act) and a running Docker daemon. `task ci:act:compose` is the quick way to reproduce the Compose stack and web health checks from CI.
 
 Production stack tasks use `.env` and the external `infra` Docker network:
 

@@ -41,6 +41,8 @@ services:
       APPSIGNAL_APP_ENV: ${APPSIGNAL_APP_ENV:-production}
       APPSIGNAL_RUNNING_IN_CONTAINER: ${APPSIGNAL_RUNNING_IN_CONTAINER:-true}
     command: flask run-worker
+    healthcheck:
+      disable: true
     depends_on:
       web:
         condition: service_healthy

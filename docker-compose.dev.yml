@@ -73,6 +73,8 @@ services:
     volumes:
       - .:/app
     command: flask run-worker
+    healthcheck:
+      disable: true
     depends_on:
       db:
         condition: service_healthy

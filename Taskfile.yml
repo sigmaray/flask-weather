@@ -133,6 +133,34 @@ tasks:
     cmds:
       - npm test
 
+  ci:act:
+    desc: Run the full GitHub Actions workflow locally with act
+    cmds:
+      - |
+        if ! command -v act >/dev/null 2>&1; then
+          echo 'act is not installed. See https://github.com/nektos/act, then run task ci:act.' >&2
+          exit 1
+        fi
+        if ! docker info >/dev/null 2>&1; then
+          echo 'Docker is not available. Start Docker, then run task ci:act.' >&2
+          exit 1
+        fi
+        act push -W .github/workflows/ci.yml --container-architecture linux/amd64 --concurrent-jobs 2 -P ubuntu-latest=catthehacker/ubuntu:act-latest
+
+  ci:act:compose:
+    desc: Run only the Docker Compose CI job locally with act
+    cmds:
+      - |
+        if ! command -v act >/dev/null 2>&1; then
+          echo 'act is not installed. See https://github.com/nektos/act, then run task ci:act:compose.' >&2
+          exit 1
+        fi
+        if ! docker info >/dev/null 2>&1; then
+          echo 'Docker is not available. Start Docker, then run task ci:act:compose.' >&2
+          exit 1
+        fi
+        act push -W .github/workflows/ci.yml --job docker-compose --container-architecture linux/amd64 --concurrent-jobs 1 -P ubuntu-latest=catthehacker/ubuntu:act-latest
+
   e2e:install:
     desc: Install E2E dependencies and Chromium
     dir: e2e

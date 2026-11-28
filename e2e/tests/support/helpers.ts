@@ -199,6 +199,6 @@ export async function openCityDetails(page: Page, cityName: string): Promise<voi
   await page.getByRole("button", { name: "Search" }).click();
   const row = page.getByRole("row", { name: new RegExp(cityName) });
   await expect(row).toBeVisible();
-  await row.getByTitle("View Record").click();
+  await row.locator('a[href*="/admin/admin_cities/details/"]').click();
   await expect(page).toHaveURL(/\/admin\/admin_cities\/details/);
 }

@@ -268,7 +268,11 @@ task lint
 task types
 task test
 task test:e2e                   # приложение должно быть запущено отдельно
+task ci:act:compose             # локально запустить только Compose-задачу CI
+task ci:act                     # локально запустить весь workflow GitHub Actions
 ```
+
+Для задач `act` нужны установленный [act](https://github.com/nektos/act) и запущенный Docker. `task ci:act:compose` запускает Compose-стеки и проверки healthcheck так же, как в CI.
 
 Задачи production-стека используют `.env` и внешнюю Docker-сеть `infra`:
 

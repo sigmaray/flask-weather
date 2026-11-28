@@ -64,11 +64,13 @@ test.describe.serial("Logs", () => {
       await page.getByLabel("Name").fill(cityName);
       await page.getByLabel("Country").fill("NowhereLand");
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(page).toHaveURL(/\/admin\/admin_cities/);
+      await expect(page).toHaveURL(/\/admin\/admin_cities\/?(?:\?.*)?$/);
+      await page.locator('input[name="search"]').fill(cityName);
+      await page.getByRole("button", { name: "Search" }).click();
       row = page.getByRole("row", { name: new RegExp(cityName) }).first();
     }
 
-    await row.getByTitle("View Record").click();
+    await row.locator('a[href*="/admin/admin_cities/details/"]').click();
     await page.getByRole("button", { name: "Fetch now" }).click();
     await expectFlash(page, /Failed to fetch weather:/, 30_000);
 
