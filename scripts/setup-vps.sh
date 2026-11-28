@@ -154,7 +154,7 @@ ensure_deploy_env() {
 
 parse_database_url() {
   local url="$1"
-  if [[ "${url}" =~ postgres(ql)?://([^:@/]+):([^@/]*)@([^:/]+):([0-9]+)/([^?]+) ]]; then
+  if [[ "${url}" =~ ^postgresql(\+psycopg2)?://([^:@/]+):([^@/]*)@([^:/]+):([0-9]+)/([^?]+) ]]; then
     PG_USER="${BASH_REMATCH[2]}"
     PG_PASS="${BASH_REMATCH[3]}"
     PG_HOST="${BASH_REMATCH[4]}"

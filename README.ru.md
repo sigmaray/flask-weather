@@ -43,34 +43,26 @@
 
 ## Быстрый старт (Docker)
 
-Чтобы локально запустить веб-приложение, worker, PostgreSQL и Redis, используйте overlay с локальной инфраструктурой. Основной `docker-compose.yml` требует существующую базу PostgreSQL и внешнюю Docker-сеть `infra`.
+Файл Compose для разработки запускает приложение, worker, PostgreSQL и Redis. Production-файл `docker-compose.yml` использует PostgreSQL и Docker-сеть `infra`, предоставляемые сервером.
 
 ```bash
-export DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/weather
-docker compose -f docker-compose.yml -f docker-compose.with-infra.yml up --build
+task dev:docker
 ```
 
-Стек поднимает два процесса приложения: **web** (HTTP и админка) и **worker** (периодический сбор погоды через `flask run-worker`). На web отключён встроенный планировщик (`INTERNAL_SCHEDULER_ENABLED=false`), поэтому Gunicorn может использовать несколько workers без дублирования запросов.
-
-Когда контейнер web станет healthy, примените миграции:
+Или запустите Compose напрямую:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask db upgrade
+docker compose --env-file .env.example -f docker-compose.dev.yml up --build
 ```
 
-Затем создайте пользователя (в другом терминале, пока стек работает):
+После запуска сервисов примените миграции и создайте локального администратора:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask users-create
+task dev:docker:db:migrate
+task dev:docker:cli -- users-seed
 ```
 
-Или создайте тестового пользователя `admin` / `admin`:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask users-seed
-```
-
-Откройте [http://localhost:5000](http://localhost:5000), войдите в систему и перейдите в **Tools → Seed test cities**, чтобы заполнить базу примерами.
+Веб-сервис запускает Flask в режиме разработки и монтирует исходный код из рабочей папки. Worker работает отдельно, встроенный планировщик отключён. Откройте [http://localhost:5000](http://localhost:5000), войдите и перейдите в **Tools → Seed test cities**, чтобы заполнить базу примерами.
 
 ## Локальная разработка
 
@@ -88,7 +80,7 @@ pip install -e .
 ### 2. База данных
 
 ```bash
-docker compose up -d db
+docker compose --env-file .env.example -f docker-compose.dev.yml up -d --wait db
 ```
 
 Строка подключения по умолчанию (совпадает с `docker-compose.yml`):
@@ -110,12 +102,14 @@ cp .env.example .env
 | `DATABASE_URL` | `postgresql+psycopg2://postgres:postgres@localhost:5432/weather` | Строка подключения к PostgreSQL с установленным драйвером psycopg2 |
 | `SECRET_KEY` | `dev-secret-key` | Ключ подписи сессий Flask — **обязательно смените в production** |
 | `INTERNAL_SCHEDULER_ENABLED` | `false` | Установите `true`, чтобы запускать APScheduler внутри web-процесса (локальная разработка). В Docker остаётся `false`, сбор погоды выполняет сервис `worker` |
-| `FLASK_DEBUG` | — | Установите `1` для режима отладки Flask (только локально) |
+| `FLASK_DEBUG` | `1` | Установите `1` для режима отладки Flask (только локально) |
 | `FLASK_APP` | `wsgi:app` | Обязательна для команд Flask CLI |
 | `APPSIGNAL_PUSH_API_KEY` | — | Опционально. Push API key AppSignal — мониторинг включается только если заданы **и** этот ключ, **и** `APPSIGNAL_APP_NAME` |
 | `APPSIGNAL_APP_NAME` | — | Опционально. Имя приложения в дашборде AppSignal |
 | `APPSIGNAL_APP_ENV` | `development` (по умолчанию в AppSignal) | Опционально. Метка окружения в AppSignal (например `production`, `staging`) |
-| `APPSIGNAL_RUNNING_IN_CONTAINER` | `true` в Docker Compose | Опционально. Подсказка для метрик хоста AppSignal при запуске в контейнере |
+| `APPSIGNAL_RUNNING_IN_CONTAINER` | `false` (`true` в Docker Compose) | Опционально. Подсказка для метрик хоста AppSignal при запуске в контейнере |
+
+Для production скопируйте `deploy.env.example` в `.env`, укажите URL общей базы PostgreSQL и задайте надёжный `SECRET_KEY`. В `.env.example` находятся только локальные настройки разработки.
 
 Экспортируйте переменные или загрузите `.env` перед запуском команд:
 
@@ -264,6 +258,29 @@ flask run-worker --once    # один цикл опроса и выход
 
 ## Разработка
 
+Частые задачи доступны через [Task](https://taskfile.dev/) (полный список: `task --list`):
+
+```bash
+task dev:docker:up              # запустить приложение, PostgreSQL и Redis
+task dev:docker:db:migrate      # применить миграции локальной базы
+task dev:docker:cli -- users-seed
+task lint
+task types
+task test
+task test:e2e                   # приложение должно быть запущено отдельно
+```
+
+Задачи production-стека используют `.env` и внешнюю Docker-сеть `infra`:
+
+```bash
+task prod:docker:up
+task prod:docker:db:migrate
+task prod:docker:logs
+task prod:docker:down
+```
+
+`task checks` запускает линтер, проверку типов и pytest. Тестовую базу он не запускает.
+
 ### Линтинг и проверка типов
 
 ```bash
@@ -320,7 +337,9 @@ tests/                       # модульные тесты pytest
 __appsignal__.py             # конфигурация клиента AppSignal (опционально, из env)
 wsgi.py                      # точка входа WSGI (загрузка .env, запуск AppSignal)
 docker-compose.yml           # сервисы web + worker (внешний PostgreSQL в сети infra)
-docker-compose.with-infra.yml   # опциональный overlay: PostgreSQL и Redis для локального Docker
+docker-compose.dev.yml       # локальные web + worker + PostgreSQL + Redis
+docker-compose.with-infra.yml   # совместимый overlay: PostgreSQL и Redis в комплекте
+deploy.env.example           # шаблон production-переменных окружения
 Dockerfile                   # production-образ (Gunicorn)
 ```
 
@@ -334,6 +353,7 @@ GitHub Actions (`.github/workflows/ci.yml`) запускается при каж
 ## Заметки для production
 
 - Указывайте `DATABASE_URL` со схемой `postgresql+psycopg2://`. Уже существующий `.env` на сервере не меняется при обновлении кода.
+- Для production с общей инфраструктурой создайте `.env` из `deploy.env.example`; `.env.example` предназначен для локальной разработки.
 
 - Задайте надёжный `SECRET_KEY`.
 - Используйте управляемый экземпляр PostgreSQL и соответствующий `DATABASE_URL`. Для общего экземпляра PostgreSQL 16 на VPS (один сервер, несколько Docker-приложений) см. [docs/example-postgresql-docker-compose/README.md](docs/example-postgresql-docker-compose/README.md).

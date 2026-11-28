@@ -1,4 +1,5 @@
-# Local overlay: bundled PostgreSQL and Redis for docker compose up without external infra.
+# Compatibility overlay: add PostgreSQL and Redis to the production Compose stack.
+# For regular local development, use docker-compose.dev.yml instead.
 # Usage: docker compose -f docker-compose.yml -f docker-compose.with-infra.yml up --build
 
 services:

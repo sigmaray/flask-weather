@@ -43,34 +43,26 @@ There is no public sign-up: users are created only via the CLI or admin tools.
 
 ## Quick start (Docker)
 
-To run the web app, worker, PostgreSQL, and Redis locally, use the bundled infrastructure overlay. The base `docker-compose.yml` expects an existing PostgreSQL database and an external Docker network named `infra`.
+The development Compose file starts the app, worker, PostgreSQL, and Redis. The production `docker-compose.yml` uses PostgreSQL and the `infra` network supplied by the host.
 
 ```bash
-export DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/weather
-docker compose -f docker-compose.yml -f docker-compose.with-infra.yml up --build
+task dev:docker
 ```
 
-The stack runs two application processes: **web** (HTTP + admin UI) and **worker** (periodic weather fetching via `flask run-worker`). The web service disables the in-process scheduler (`INTERNAL_SCHEDULER_ENABLED=false`) so Gunicorn can use multiple workers without duplicating fetches.
-
-Apply database migrations once the web container is healthy:
+Or run Compose directly:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask db upgrade
+docker compose --env-file .env.example -f docker-compose.dev.yml up --build
 ```
 
-Then create a user (in another terminal, with the stack running):
+After the services start, apply migrations and create a local admin:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask users-create
+task dev:docker:db:migrate
+task dev:docker:cli -- users-seed
 ```
 
-Or seed a dev user `admin` / `admin`:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.with-infra.yml exec web flask users-seed
-```
-
-Open [http://localhost:5000](http://localhost:5000), sign in, and go to **Tools → Seed test cities** to populate sample data.
+The web service runs Flask's development server with source code mounted from the workspace. The worker runs separately with the in-process scheduler disabled. Open [http://localhost:5000](http://localhost:5000), sign in, and go to **Tools → Seed test cities** to populate sample data.
 
 ## Local development
 
@@ -88,7 +80,7 @@ pip install -e .
 ### 2. Database
 
 ```bash
-docker compose up -d db
+docker compose --env-file .env.example -f docker-compose.dev.yml up -d --wait db
 ```
 
 Default connection (matches `docker-compose.yml`):
@@ -110,12 +102,14 @@ cp .env.example .env
 | `DATABASE_URL` | `postgresql+psycopg2://postgres:postgres@localhost:5432/weather` | PostgreSQL connection string using the installed psycopg2 driver |
 | `SECRET_KEY` | `dev-secret-key` | Flask session signing key — **change in production** |
 | `INTERNAL_SCHEDULER_ENABLED` | `false` | Set to `true` to run APScheduler inside the web process (local dev). Docker leaves it `false` and uses the `worker` service |
-| `FLASK_DEBUG` | — | Set to `1` for Flask debug mode (local dev only) |
+| `FLASK_DEBUG` | `1` | Set to `1` for Flask debug mode (local dev only) |
 | `FLASK_APP` | `wsgi:app` | Required for Flask CLI commands |
 | `APPSIGNAL_PUSH_API_KEY` | — | Optional. AppSignal Push API key — monitoring is enabled only when this **and** `APPSIGNAL_APP_NAME` are set |
 | `APPSIGNAL_APP_NAME` | — | Optional. Application name as shown in the AppSignal dashboard |
 | `APPSIGNAL_APP_ENV` | `development` (AppSignal default) | Optional. Environment label in AppSignal (e.g. `production`, `staging`) |
-| `APPSIGNAL_RUNNING_IN_CONTAINER` | `true` in Docker Compose | Optional. Hint for AppSignal host metrics when running in a container |
+| `APPSIGNAL_RUNNING_IN_CONTAINER` | `false` (`true` in Docker Compose) | Optional. Hint for AppSignal host metrics when running in a container |
+
+For production, copy `deploy.env.example` to `.env` and set the shared PostgreSQL URL and a strong `SECRET_KEY`. The dev `.env.example` contains local-only database credentials.
 
 Export variables or load `.env` before running commands:
 
@@ -264,6 +258,29 @@ flask run-worker --once    # single fetch cycle, then exit
 
 ## Development
 
+Common workflows are available through [Task](https://taskfile.dev/) (`task --list` shows all tasks):
+
+```bash
+task dev:docker:up              # start local app, PostgreSQL, and Redis
+task dev:docker:db:migrate      # apply local database migrations
+task dev:docker:cli -- users-seed
+task lint
+task types
+task test
+task test:e2e                   # app must already be running
+```
+
+Production stack tasks use `.env` and the external `infra` Docker network:
+
+```bash
+task prod:docker:up
+task prod:docker:db:migrate
+task prod:docker:logs
+task prod:docker:down
+```
+
+`task checks` runs lint, type checks, and pytest. It does not start a test database.
+
 ### Linting and type checking
 
 ```bash
@@ -320,7 +337,9 @@ tests/                       # pytest unit tests
 __appsignal__.py             # AppSignal client config (optional, env-driven)
 wsgi.py                      # WSGI entry point (loads .env, starts AppSignal)
 docker-compose.yml           # web + worker services (external PostgreSQL on infra)
-docker-compose.with-infra.yml   # optional overlay: bundled PostgreSQL and Redis for local Docker
+docker-compose.dev.yml       # local web + worker + PostgreSQL + Redis
+docker-compose.with-infra.yml   # compatibility overlay: bundled PostgreSQL and Redis
+deploy.env.example           # production environment template
 Dockerfile                   # Production image (Gunicorn)
 ```
 
@@ -334,6 +353,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
 ## Production notes
 
 - Set `DATABASE_URL` with the `postgresql+psycopg2://` scheme. Updating the application code does not change an existing server `.env` file.
+- For the shared-infrastructure deployment, create `.env` from `deploy.env.example`; keep `.env.example` for local development.
 
 - Set a strong `SECRET_KEY`.
 - Use a managed PostgreSQL instance and set `DATABASE_URL` accordingly. For a shared PostgreSQL 16 setup on a VPS (one instance, multiple Docker apps), see [docs/example-postgresql-docker-compose/README.md](docs/example-postgresql-docker-compose/README.md).
