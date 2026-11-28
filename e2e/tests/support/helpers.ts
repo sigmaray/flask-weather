@@ -97,19 +97,22 @@ export async function seedOmWeatherDemoHistory(
   count = 510,
 ): Promise<void> {
   await page.goto("/admin/tools/");
-  await page.evaluate((recordCount) => {
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = "/admin/tools/seed-om-demo-history/";
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = "count";
-    input.value = String(recordCount);
-    form.appendChild(input);
-    document.body.appendChild(form);
-    form.submit();
-  }, count);
-  await expect(page).toHaveURL(/\/admin\/tools/);
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 20_000 }),
+    page.evaluate((recordCount) => {
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = "/admin/tools/seed-om-demo-history/";
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "count";
+      input.value = String(recordCount);
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    }, count),
+  ]);
+  await expect(page).toHaveURL(/\/admin\/tools\/$/);
   await expectFlash(page, new RegExp(`Added ${count} Open-Meteo demo records for Berlin`));
 }
 
@@ -118,19 +121,22 @@ export async function seedOwmWeatherDemoHistory(
   count = 510,
 ): Promise<void> {
   await page.goto("/admin/tools/");
-  await page.evaluate((recordCount) => {
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = "/admin/tools/seed-owm-demo-history/";
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = "count";
-    input.value = String(recordCount);
-    form.appendChild(input);
-    document.body.appendChild(form);
-    form.submit();
-  }, count);
-  await expect(page).toHaveURL(/\/admin\/tools/);
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 20_000 }),
+    page.evaluate((recordCount) => {
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = "/admin/tools/seed-owm-demo-history/";
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "count";
+      input.value = String(recordCount);
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    }, count),
+  ]);
+  await expect(page).toHaveURL(/\/admin\/tools\/$/);
   await expectFlash(page, new RegExp(`Added ${count} OpenWeatherMap demo records for Berlin`));
 }
 

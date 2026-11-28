@@ -32,7 +32,7 @@ class AppSettings(db.Model):  # type: ignore[name-defined,misc]
     __tablename__ = "app_settings"
 
     id = db.Column(db.Integer, primary_key=True)
-    default_check_interval_minutes = db.Column(db.Integer, nullable=False, default=1)
+    default_check_interval_minutes = db.Column(db.Integer, nullable=False, default=5)
     openweathermap_api_key = db.Column(db.String(256), nullable=True)
     enable_open_meteo = db.Column(db.Boolean, nullable=False, default=True)
     enable_openweathermap = db.Column(db.Boolean, nullable=False, default=False)
@@ -46,7 +46,7 @@ class AppSettings(db.Model):  # type: ignore[name-defined,misc]
         if settings is None:
             settings = cls(
                 id=1,
-                default_check_interval_minutes=1,
+                default_check_interval_minutes=5,
                 enable_open_meteo=True,
                 enable_openweathermap=False,
             )
@@ -67,6 +67,14 @@ class City(db.Model):  # type: ignore[name-defined,misc]
     check_interval_minutes = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     last_checked_at = db.Column(db.DateTime, nullable=True)
+    open_meteo_retry_at = db.Column(db.DateTime, nullable=True, index=True)
+    open_meteo_retry_attempts = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
+    openweathermap_retry_at = db.Column(db.DateTime, nullable=True, index=True)
+    openweathermap_retry_attempts = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
 
     weather_records = db.relationship(
         "OmWeatherRecord",

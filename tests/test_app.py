@@ -532,7 +532,7 @@ def test_app_settings_admin_ensures_singleton(auth_client: FlaskClient) -> None:
 
         settings = db.session.get(AppSettings, 1)
         assert settings is not None
-        assert settings.default_check_interval_minutes == 1
+        assert settings.default_check_interval_minutes == 5
 
 
 def test_run_worker_once(

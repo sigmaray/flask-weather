@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+from typing import Any
 from unittest.mock import patch
 
 import fakeredis
@@ -132,4 +133,16 @@ def mock_weather_api() -> Generator[None, None, None]:
         mock_get.return_value.headers = {"Content-Type": "application/json"}
         mock_get.return_value.request.method = "GET"
         mock_get.return_value.request.headers = {"User-Agent": "python-requests/2.32.0"}
-        yield
+
+        async def fake_async_get(
+            url: str, params: dict[str, Any], timeout: int
+        ) -> Any:
+            from app.app_log import weather_api_get
+
+            return weather_api_get(url, params, timeout)
+
+        with patch(
+            "app.services.weather._weather_api_get_async",
+            side_effect=fake_async_get,
+        ):
+            yield

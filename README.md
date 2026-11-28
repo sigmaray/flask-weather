@@ -20,7 +20,7 @@ There is no public sign-up: users are created only via the CLI or admin tools.
 | **Authentication** | Login page; no self-registration |
 | **Cities** | Add by name + country (geocoded via Open-Meteo) or by coordinates (reverse-geocoded via Nominatim) |
 | **Weather data** | Temperature, dew point, humidity, pressure (mmHg), wind, UV, precipitation, snow depth, WMO weather code |
-| **Scheduling** | Per-city interval or global default; background job runs every minute and fetches cities that are due |
+| **Scheduling** | Per-city interval or global default (5 minutes by default); background job runs every minute and fetches cities that are due |
 | **Admin UI** | CRUD for cities and users, settings, tools, scheduler status, weather map, API/error logs |
 | **CLI** | User and city management, manual weather fetch |
 | **Testing** | pytest unit tests, Playwright e2e tests, GitHub Actions CI |
@@ -195,7 +195,7 @@ After login you land on the **Cities** list. All sections live under `/admin`:
 | **Users** | Manage accounts (password change on edit) |
 | **Cities** | Add/edit cities; open **Details** for history table, charts, and **Fetch now** |
 | **Weather** | Read-only list of all stored weather records |
-| **Settings** | Global default check interval (minutes) |
+| **Settings** | Global default check interval (5 minutes by default) |
 | **Background Tasks** | Scheduler job list and status |
 | **Map** | Leaflet map with latest temperature per city |
 | **API Requests** | Log of outbound weather/geocoding HTTP calls (last 100, in Redis when configured) |
@@ -215,6 +215,7 @@ Do not mix both in one record. An empty per-city interval uses the global defaul
 - **Docker / production:** the `worker` service runs `flask run-worker` every 60 seconds and calls `fetch_due_cities()`.
 - **Local dev:** run `flask run-worker` in a second terminal, or set `INTERNAL_SCHEDULER_ENABLED=true` for an in-process scheduler that wakes every **1 minute**.
 - A city is due when `last_checked_at` is older than its effective interval.
+- Background weather collection uses async orchestration: Open-Meteo batches up to 50 locations per request, and calls to both providers run concurrently with a six-request limit. The synchronous `requests` calls are offloaded to worker threads. Failed providers are retried with increasing delays and honor `Retry-After` when provided.
 - **Fetch now** on a city detail page fetches immediately, regardless of schedule.
 - **Tools → Fetch weather** fetches all due cities at once.
 

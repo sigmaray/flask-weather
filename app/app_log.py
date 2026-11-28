@@ -303,6 +303,8 @@ def weather_api_get(url: str, params: dict[str, Any], timeout: int = 15) -> requ
         raise
 
 
+
+
 class MonitoringTestError(RuntimeError):
     """Raised deliberately to verify monitoring integrations."""
 
