@@ -33,7 +33,7 @@ jobs:
           SETUP_SKIP_APT: "1"
           SETUP_SKIP_DOCKER_INSTALL: "1"
           SETUP_SOURCE_DIR: ${{ github.workspace }}
-          DATABASE_URL: postgresql://postgres:postgres@postgresql:5432/weather
+          DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgresql:5432/weather
           SECRET_KEY: ci-test-secret
           HEALTH_TIMEOUT_SEC: "180"
         run: |
@@ -56,7 +56,7 @@ jobs:
           SETUP_SKIP_APT: "1"
           SETUP_SKIP_DOCKER_INSTALL: "1"
           SETUP_SOURCE_DIR: ${{ github.workspace }}
-          DATABASE_URL: postgresql://postgres:postgres@postgresql:5432/weather
+          DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgresql:5432/weather
           HEALTH_TIMEOUT_SEC: "180"
         run: |
           sudo -E bash scripts/setup-vps.sh 2>&1 | tee /tmp/setup-run2.log

@@ -19,7 +19,8 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-secret-key"),
         SQLALCHEMY_DATABASE_URI=os.environ.get(
-            "DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/weather"
+            "DATABASE_URL",
+            "postgresql+psycopg2://postgres:postgres@localhost:5432/weather",
         ),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         INTERNAL_SCHEDULER_ENABLED=os.environ.get(

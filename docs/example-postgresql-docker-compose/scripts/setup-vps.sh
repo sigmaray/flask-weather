@@ -460,8 +460,8 @@ main() {
   log "Deployment complete."
   log "  Directory: ${DEPLOY_DIR}"
   log "  Port:      127.0.0.1:${POSTGRES_PORT}"
-  log "  Connect:   postgresql://${POSTGRES_USER}:<password>@postgresql:5432/<database>"
-  log "  Example:   postgresql://${POSTGRES_USER}:<password>@postgresql:5432/weather"
+  log "  Connect:   postgresql+psycopg2://${POSTGRES_USER}:<password>@postgresql:5432/<database>"
+  log "  Example:   postgresql+psycopg2://${POSTGRES_USER}:<password>@postgresql:5432/weather"
   log "  Next step: deploy apps on network infra with DATABASE_URL pointing at postgresql:5432"
 }
 

@@ -43,7 +43,7 @@ networks:
 Connection string (the `weather` database is created on first start):
 
 ```
-postgresql://postgres:<POSTGRES_PASSWORD>@postgresql:5432/weather
+postgresql+psycopg2://postgres:<POSTGRES_PASSWORD>@postgresql:5432/weather
 ```
 
 Example for [flask-weather](../../README.md): set this value as `DATABASE_URL` in the project's `.env` file.
@@ -53,7 +53,7 @@ Example for [flask-weather](../../README.md): set this value as `DATABASE_URL` i
 Connect via the loopback address and the published host port:
 
 ```
-postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:<POSTGRES_PORT>/weather
+postgresql+psycopg2://postgres:<POSTGRES_PASSWORD>@127.0.0.1:<POSTGRES_PORT>/weather
 ```
 
 ### Do not use `host.docker.internal` on Linux

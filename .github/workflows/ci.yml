@@ -44,7 +44,7 @@ jobs:
 
       - name: Pytest
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/weather_test
+          DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/weather_test
         run: pytest -v --cov=app --cov-report=term-missing
 
   e2e:
@@ -89,7 +89,7 @@ jobs:
 
       - name: Prepare database and start app
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/weather_e2e
+          DATABASE_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/weather_e2e
           REDIS_URL: redis://localhost:6379/1
           SECRET_KEY: e2e-secret
           INTERNAL_SCHEDULER_ENABLED: "true"

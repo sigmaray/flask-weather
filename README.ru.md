@@ -46,7 +46,7 @@
 Чтобы локально запустить веб-приложение, worker, PostgreSQL и Redis, используйте overlay с локальной инфраструктурой. Основной `docker-compose.yml` требует существующую базу PostgreSQL и внешнюю Docker-сеть `infra`.
 
 ```bash
-export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/weather
+export DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/weather
 docker compose -f docker-compose.yml -f docker-compose.with-infra.yml up --build
 ```
 
@@ -94,7 +94,7 @@ docker compose up -d db
 Строка подключения по умолчанию (совпадает с `docker-compose.yml`):
 
 ```
-postgresql://postgres:postgres@localhost:5432/weather
+postgresql+psycopg2://postgres:postgres@localhost:5432/weather
 ```
 
 ### 3. Конфигурация
@@ -107,7 +107,7 @@ cp .env.example .env
 
 | Переменная | Значение по умолчанию | Описание |
 |------------|----------------------|----------|
-| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/weather` | Строка подключения к PostgreSQL |
+| `DATABASE_URL` | `postgresql+psycopg2://postgres:postgres@localhost:5432/weather` | Строка подключения к PostgreSQL с установленным драйвером psycopg2 |
 | `SECRET_KEY` | `dev-secret-key` | Ключ подписи сессий Flask — **обязательно смените в production** |
 | `INTERNAL_SCHEDULER_ENABLED` | `false` | Установите `true`, чтобы запускать APScheduler внутри web-процесса (локальная разработка). В Docker остаётся `false`, сбор погоды выполняет сервис `worker` |
 | `FLASK_DEBUG` | — | Установите `1` для режима отладки Flask (только локально) |
@@ -120,9 +120,11 @@ cp .env.example .env
 Экспортируйте переменные или загрузите `.env` перед запуском команд:
 
 ```bash
-export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/weather
+export DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/weather
 export FLASK_APP=wsgi:app
 ```
+
+В URL базы явно указан драйвер `psycopg2`: он устанавливается из `psycopg2-binary`. Не используйте здесь схему `postgresql://` без суффикса драйвера: SQLAlchemy может выбрать Psycopg 3 (`psycopg`), которого в зависимостях проекта нет. Если на сервере уже создан `.env` со старым URL, обновите `DATABASE_URL` в этом файле и пересоздайте контейнеры `web` и `worker`.
 
 ### 4. Инициализация и запуск
 
@@ -263,7 +265,7 @@ mypy app wsgi.py __appsignal__.py
 Тесты используют PostgreSQL (как в CI):
 
 ```bash
-export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/weather_test
+export DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/weather_test
 docker compose exec db psql -U postgres -c "CREATE DATABASE weather_test;" 2>/dev/null || true
 pytest -v
 pytest -v --cov=app --cov-report=term-missing
@@ -275,7 +277,7 @@ pytest -v --cov=app --cov-report=term-missing
 
 ```bash
 # Терминал 1 — приложение
-export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/weather_e2e
+export DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/weather_e2e
 flask db upgrade
 printf 'e2euser\ne2epass\ne2epass\n' | flask users-create
 flask run --port 5000
@@ -319,6 +321,8 @@ GitHub Actions (`.github/workflows/ci.yml`) запускается при каж
 2. **e2e** — запуск приложения, создание пользователя, Playwright с кэшированными ответами API через VCR
 
 ## Заметки для production
+
+- Указывайте `DATABASE_URL` со схемой `postgresql+psycopg2://`. Уже существующий `.env` на сервере не меняется при обновлении кода.
 
 - Задайте надёжный `SECRET_KEY`.
 - Используйте управляемый экземпляр PostgreSQL и соответствующий `DATABASE_URL`. Для общего экземпляра PostgreSQL 16 на VPS (один сервер, несколько Docker-приложений) см. [docs/example-postgresql-docker-compose/README.md](docs/example-postgresql-docker-compose/README.md).

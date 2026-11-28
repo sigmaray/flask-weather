@@ -36,7 +36,7 @@ services:
 
   web:
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/weather
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/weather
       REDIS_URL: redis://redis:6379/1
     depends_on:
       db:
@@ -48,7 +48,7 @@ services:
 
   worker:
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/weather
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/weather
       REDIS_URL: redis://redis:6379/1
     depends_on:
       db:
