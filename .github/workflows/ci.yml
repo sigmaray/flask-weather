@@ -5,6 +5,84 @@ on:
   pull_request:
 
 jobs:
+  docker-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate every Compose configuration
+        run: |
+          docker compose --env-file .env.example -f docker-compose.dev.yml config --quiet
+          docker compose --env-file deploy.env.example -f docker-compose.yml config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.with-infra.yml config --quiet
+
+      - name: Start shared-infrastructure dependencies for production Compose
+        run: |
+          docker network create infra
+          docker run --detach --name weather-compose-postgres-ci --network infra --network-alias postgresql \
+            --env POSTGRES_USER=postgres \
+            --env POSTGRES_PASSWORD=replace-with-password \
+            --env POSTGRES_DB=weather \
+            --health-cmd 'pg_isready -U postgres -d weather' \
+            --health-interval 2s --health-timeout 5s --health-retries 30 \
+            postgres:16-alpine
+          for attempt in $(seq 1 60); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' weather-compose-postgres-ci)"
+            if [ "$status" = healthy ]; then
+              exit 0
+            fi
+            if [ "$status" = unhealthy ]; then
+              docker logs weather-compose-postgres-ci
+              exit 1
+            fi
+            sleep 2
+          done
+          docker logs weather-compose-postgres-ci
+          echo 'PostgreSQL did not become healthy in time.' >&2
+          exit 1
+
+      - name: Start production Compose and apply migrations
+        run: |
+          docker compose --project-name weather-compose-prod-ci --env-file deploy.env.example -f docker-compose.yml up --build --detach --wait --wait-timeout 180
+          web_id="$(docker compose --project-name weather-compose-prod-ci --env-file deploy.env.example -f docker-compose.yml ps -q web)"
+          test -n "$web_id"
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$web_id")" = healthy
+          docker compose --project-name weather-compose-prod-ci --env-file deploy.env.example -f docker-compose.yml exec -T web python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"
+          docker compose --project-name weather-compose-prod-ci --env-file deploy.env.example -f docker-compose.yml exec -T web flask db upgrade
+
+      - name: Stop production Compose
+        if: always()
+        run: |
+          docker compose --project-name weather-compose-prod-ci --env-file deploy.env.example -f docker-compose.yml down --volumes --remove-orphans
+          docker rm --force weather-compose-postgres-ci || true
+          docker network rm infra || true
+
+      - name: Start development stack and apply migrations
+        run: |
+          docker compose --project-name weather-compose-dev-ci --env-file .env.example -f docker-compose.dev.yml up --build --detach --wait --wait-timeout 180
+          web_id="$(docker compose --project-name weather-compose-dev-ci --env-file .env.example -f docker-compose.dev.yml ps -q web)"
+          test -n "$web_id"
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$web_id")" = healthy
+          docker compose --project-name weather-compose-dev-ci --env-file .env.example -f docker-compose.dev.yml exec -T web python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"
+          docker compose --project-name weather-compose-dev-ci --env-file .env.example -f docker-compose.dev.yml exec -T web flask db upgrade
+
+      - name: Stop development stack
+        if: always()
+        run: docker compose --project-name weather-compose-dev-ci --env-file .env.example -f docker-compose.dev.yml down --volumes --remove-orphans
+
+      - name: Start self-contained stack and apply migrations
+        run: |
+          docker compose --project-name weather-compose-infra-ci --env-file .env.example -f docker-compose.yml -f docker-compose.with-infra.yml up --build --detach --wait --wait-timeout 180
+          web_id="$(docker compose --project-name weather-compose-infra-ci --env-file .env.example -f docker-compose.yml -f docker-compose.with-infra.yml ps -q web)"
+          test -n "$web_id"
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$web_id")" = healthy
+          docker compose --project-name weather-compose-infra-ci --env-file .env.example -f docker-compose.yml -f docker-compose.with-infra.yml exec -T web python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"
+          docker compose --project-name weather-compose-infra-ci --env-file .env.example -f docker-compose.yml -f docker-compose.with-infra.yml exec -T web flask db upgrade
+
+      - name: Stop self-contained stack
+        if: always()
+        run: docker compose --project-name weather-compose-infra-ci --env-file .env.example -f docker-compose.yml -f docker-compose.with-infra.yml down --volumes --remove-orphans
+
   lint-and-test:
     runs-on: ubuntu-latest
     services:

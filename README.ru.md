@@ -338,7 +338,7 @@ __appsignal__.py             # конфигурация клиента AppSignal
 wsgi.py                      # точка входа WSGI (загрузка .env, запуск AppSignal)
 docker-compose.yml           # сервисы web + worker (внешний PostgreSQL в сети infra)
 docker-compose.dev.yml       # локальные web + worker + PostgreSQL + Redis
-docker-compose.with-infra.yml   # совместимый overlay: PostgreSQL и Redis в комплекте
+docker-compose.with-infra.yml   # автономный web + worker + PostgreSQL + Redis
 deploy.env.example           # шаблон production-переменных окружения
 Dockerfile                   # production-образ (Gunicorn)
 ```
@@ -347,8 +347,9 @@ Dockerfile                   # production-образ (Gunicorn)
 
 GitHub Actions (`.github/workflows/ci.yml`) запускается при каждом push и pull request:
 
-1. **lint-and-test** — ruff, mypy, pytest с покрытием (сервис PostgreSQL)
-2. **e2e** — запуск приложения, создание пользователя, Playwright с кэшированными ответами API через VCR
+1. **docker-compose** — проверка всех Compose-конфигураций, запуск каждого стека, проверка healthcheck веб-сервиса и `/health`, затем применение миграций
+2. **lint-and-test** — ruff, mypy, pytest с покрытием (сервис PostgreSQL)
+3. **e2e** — запуск приложения, создание пользователя, Playwright с кэшированными ответами API через VCR
 
 ## Заметки для production
 

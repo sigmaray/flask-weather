@@ -338,7 +338,7 @@ __appsignal__.py             # AppSignal client config (optional, env-driven)
 wsgi.py                      # WSGI entry point (loads .env, starts AppSignal)
 docker-compose.yml           # web + worker services (external PostgreSQL on infra)
 docker-compose.dev.yml       # local web + worker + PostgreSQL + Redis
-docker-compose.with-infra.yml   # compatibility overlay: bundled PostgreSQL and Redis
+docker-compose.with-infra.yml   # self-contained web + worker + PostgreSQL + Redis stack
 deploy.env.example           # production environment template
 Dockerfile                   # Production image (Gunicorn)
 ```
@@ -347,8 +347,9 @@ Dockerfile                   # Production image (Gunicorn)
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request:
 
-1. **lint-and-test** — ruff, mypy, pytest with coverage (PostgreSQL service)
-2. **e2e** — starts the app, seeds a user, runs Playwright with VCR-cached API responses
+1. **docker-compose** — validate all Compose configurations, start each stack, check the web health status and `/health` endpoint, then apply migrations
+2. **lint-and-test** — ruff, mypy, pytest with coverage (PostgreSQL service)
+3. **e2e** — starts the app, seeds a user, runs Playwright with VCR-cached API responses
 
 ## Production notes
 

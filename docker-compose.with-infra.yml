@@ -1,6 +1,6 @@
-# Compatibility overlay: add PostgreSQL and Redis to the production Compose stack.
-# For regular local development, use docker-compose.dev.yml instead.
-# Usage: docker compose -f docker-compose.yml -f docker-compose.with-infra.yml up --build
+# Self-contained stack for running web and worker with local PostgreSQL and Redis.
+# For source-mounted development, use docker-compose.dev.yml instead.
+# Usage: docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.with-infra.yml up --build
 
 services:
   db:
@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: weather
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +24,7 @@ services:
   redis:
     image: redis:7.4.2-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -64,3 +64,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
+
+networks:
+  infra:
+    name: flask-weather-infra
+    external: false
