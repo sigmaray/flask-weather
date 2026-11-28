@@ -11,7 +11,7 @@ from flask_admin.model.helpers import get_mdict_item_or_list
 from flask_login import current_user
 from markupsafe import Markup, escape
 from werkzeug.wrappers.response import Response
-from wtforms import PasswordField, validators
+from wtforms import FloatField, PasswordField, validators
 
 from app.admin_auth import SecureBaseView, SecureModelView
 from app.extensions import db
@@ -118,6 +118,12 @@ class UserAdmin(SecureModelView):
 
 
 class CityAdmin(SecureModelView):
+    # SQLAlchemy 2.1 no longer makes Float a Numeric subclass. Flask-Admin's
+    # default converter only recognizes Numeric, so declare these explicitly.
+    form_overrides = {
+        "latitude": FloatField,
+        "longitude": FloatField,
+    }
     column_list = [
         "id",
         "name",

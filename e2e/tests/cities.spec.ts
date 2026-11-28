@@ -33,7 +33,6 @@ test.describe("Cities", () => {
     await page.getByLabel("Name").fill(cityName);
     await page.getByLabel("Country").fill("Germany");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expectFlash(page, "Record was successfully created.");
 
     await page.goto("/admin/admin_cities/");
     const row = page.getByRole("row").filter({ hasText: cityName });

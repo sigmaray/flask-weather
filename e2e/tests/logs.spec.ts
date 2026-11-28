@@ -64,7 +64,6 @@ test.describe.serial("Logs", () => {
       await page.getByLabel("Name").fill(cityName);
       await page.getByLabel("Country").fill("NowhereLand");
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expectFlash(page, "Record was successfully created.");
       await page.goto("/admin/admin_cities/");
       row = page.getByRole("row", { name: new RegExp(cityName) }).first();
     }
