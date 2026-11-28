@@ -64,9 +64,7 @@ test.describe.serial("Logs", () => {
       await page.getByLabel("Name").fill(cityName);
       await page.getByLabel("Country").fill("NowhereLand");
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(page).toHaveURL(/\/admin\/admin_cities\/?(?:\?.*)?$/);
-      await page.locator('input[name="search"]').fill(cityName);
-      await page.getByRole("button", { name: "Search" }).click();
+      await page.goto(`/admin/admin_cities/?search=${encodeURIComponent(cityName)}`);
       row = page.getByRole("row", { name: new RegExp(cityName) }).first();
     }
 

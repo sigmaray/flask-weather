@@ -38,7 +38,15 @@ jobs:
           HEALTH_TIMEOUT_SEC: "180"
         run: |
           chmod +x scripts/setup-vps.sh
-          sudo -E bash scripts/setup-vps.sh
+          sudo env \
+            DEPLOY_DIR="$DEPLOY_DIR" \
+            SETUP_SKIP_APT="$SETUP_SKIP_APT" \
+            SETUP_SKIP_DOCKER_INSTALL="$SETUP_SKIP_DOCKER_INSTALL" \
+            SETUP_SOURCE_DIR="$SETUP_SOURCE_DIR" \
+            DATABASE_URL="$DATABASE_URL" \
+            SECRET_KEY="$SECRET_KEY" \
+            HEALTH_TIMEOUT_SEC="$HEALTH_TIMEOUT_SEC" \
+            bash scripts/setup-vps.sh
 
       - name: Verify health endpoint
         run: |
@@ -59,7 +67,14 @@ jobs:
           DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgresql:5432/weather
           HEALTH_TIMEOUT_SEC: "180"
         run: |
-          sudo -E bash scripts/setup-vps.sh 2>&1 | tee /tmp/setup-run2.log
+          sudo env \
+            DEPLOY_DIR="$DEPLOY_DIR" \
+            SETUP_SKIP_APT="$SETUP_SKIP_APT" \
+            SETUP_SKIP_DOCKER_INSTALL="$SETUP_SKIP_DOCKER_INSTALL" \
+            SETUP_SOURCE_DIR="$SETUP_SOURCE_DIR" \
+            DATABASE_URL="$DATABASE_URL" \
+            HEALTH_TIMEOUT_SEC="$HEALTH_TIMEOUT_SEC" \
+            bash scripts/setup-vps.sh 2>&1 | tee /tmp/setup-run2.log
           grep -q 'skipping redeploy' /tmp/setup-run2.log
 
       - name: Verify SECRET_KEY persisted across runs
@@ -67,8 +82,15 @@ jobs:
 
       - name: Show container status on failure
         if: failure()
-        working-directory: /tmp/flask-weather-deploy
-        run: docker compose ps && docker compose logs --tail=100
+        run: |
+          if [ -f /tmp/flask-weather-deploy/docker-compose.yml ]; then
+            docker compose --project-directory /tmp/flask-weather-deploy \
+              -f /tmp/flask-weather-deploy/docker-compose.yml ps
+            docker compose --project-directory /tmp/flask-weather-deploy \
+              -f /tmp/flask-weather-deploy/docker-compose.yml logs --tail=100
+          else
+            echo 'Deployment directory or docker-compose.yml was not created.' >&2
+          fi
 
   test-setup-postgresql:
     name: Test PostgreSQL bootstrap script
@@ -88,20 +110,28 @@ jobs:
           PG_READY_TIMEOUT_SEC: "120"
         run: |
           chmod +x docs/example-postgresql-docker-compose/scripts/setup-vps.sh
-          sudo -E bash docs/example-postgresql-docker-compose/scripts/setup-vps.sh
+          sudo env \
+            DEPLOY_DIR="$DEPLOY_DIR" \
+            SETUP_SKIP_APT="$SETUP_SKIP_APT" \
+            SETUP_SKIP_DOCKER_INSTALL="$SETUP_SKIP_DOCKER_INSTALL" \
+            SETUP_SOURCE_DIR="$SETUP_SOURCE_DIR" \
+            POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+            PG_READY_TIMEOUT_SEC="$PG_READY_TIMEOUT_SEC" \
+            bash docs/example-postgresql-docker-compose/scripts/setup-vps.sh
 
       - name: Verify PostgreSQL is ready
-        working-directory: /tmp/postgresql-deploy
         run: |
-          docker compose ps --status running | grep -q postgres
-          docker compose exec -T postgres pg_isready -U postgres -d postgres
+          docker compose --project-directory /tmp/postgresql-deploy \
+            -f /tmp/postgresql-deploy/docker-compose.yml ps --status running | grep -q postgres
+          docker compose --project-directory /tmp/postgresql-deploy \
+            -f /tmp/postgresql-deploy/docker-compose.yml exec -T postgres pg_isready -U postgres -d postgres
 
       - name: Verify weather database was created
-        working-directory: /tmp/postgresql-deploy
         env:
           PGPASSWORD: ci-test-postgres-password
         run: |
-          docker compose exec -T postgres psql -U postgres -d postgres -tAc \
+          docker compose --project-directory /tmp/postgresql-deploy \
+            -f /tmp/postgresql-deploy/docker-compose.yml exec -T postgres psql -U postgres -d postgres -tAc \
             "SELECT 1 FROM pg_database WHERE datname = 'weather'" | grep -q 1
 
       - name: Verify deploy env file
@@ -120,7 +150,14 @@ jobs:
           POSTGRES_PASSWORD: ci-test-postgres-password
           PG_READY_TIMEOUT_SEC: "120"
         run: |
-          sudo -E bash docs/example-postgresql-docker-compose/scripts/setup-vps.sh 2>&1 | tee /tmp/pg-setup-run2.log
+          sudo env \
+            DEPLOY_DIR="$DEPLOY_DIR" \
+            SETUP_SKIP_APT="$SETUP_SKIP_APT" \
+            SETUP_SKIP_DOCKER_INSTALL="$SETUP_SKIP_DOCKER_INSTALL" \
+            SETUP_SOURCE_DIR="$SETUP_SOURCE_DIR" \
+            POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+            PG_READY_TIMEOUT_SEC="$PG_READY_TIMEOUT_SEC" \
+            bash docs/example-postgresql-docker-compose/scripts/setup-vps.sh 2>&1 | tee /tmp/pg-setup-run2.log
           grep -q 'skipping redeploy' /tmp/pg-setup-run2.log
 
       - name: Verify POSTGRES_PASSWORD persisted across runs
@@ -128,5 +165,12 @@ jobs:
 
       - name: Show container status on failure
         if: failure()
-        working-directory: /tmp/postgresql-deploy
-        run: docker compose ps && docker compose logs --tail=100 postgres
+        run: |
+          if [ -f /tmp/postgresql-deploy/docker-compose.yml ]; then
+            docker compose --project-directory /tmp/postgresql-deploy \
+              -f /tmp/postgresql-deploy/docker-compose.yml ps
+            docker compose --project-directory /tmp/postgresql-deploy \
+              -f /tmp/postgresql-deploy/docker-compose.yml logs --tail=100 postgres
+          else
+            echo 'Deployment directory or docker-compose.yml was not created.' >&2
+          fi

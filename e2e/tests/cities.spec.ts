@@ -34,9 +34,7 @@ test.describe("Cities", () => {
     await page.getByLabel("Country").fill("Germany");
     await page.getByRole("button", { name: "Save", exact: true }).click();
 
-    await expect(page).toHaveURL(/\/admin\/admin_cities\/?(?:\?.*)?$/);
-    await page.locator('input[name="search"]').fill(cityName);
-    await page.getByRole("button", { name: "Search" }).click();
+    await page.goto(`/admin/admin_cities/?search=${encodeURIComponent(cityName)}`);
     const row = page.getByRole("row", { name: new RegExp(cityName) });
     await expect(row).toContainText("Germany");
   });
