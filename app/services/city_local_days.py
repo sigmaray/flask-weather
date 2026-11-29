@@ -164,7 +164,11 @@ def _record_bounds(
             func.count(),
         ).where(model.city_id == city_id)
     ).one()
-    return oldest_at, latest_at, int(total or 0)
+    return (
+        cast(datetime | None, oldest_at),
+        cast(datetime | None, latest_at),
+        int(cast(int | None, total) or 0),
+    )
 
 
 def _records_for_local_day(
