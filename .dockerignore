@@ -15,6 +15,7 @@ tests/
 docs/
 pg-server/
 scripts/
+!scripts/otel-run.sh
 *.md
 docker-compose*.yml
 requirements-dev.txt
