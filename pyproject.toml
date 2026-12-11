@@ -22,6 +22,8 @@ dependencies = [
     "opentelemetry-instrumentation-redis==0.64b0",
     "opentelemetry-instrumentation-requests==0.64b0",
     "opentelemetry-instrumentation-sqlalchemy==0.64b0",
+    "opentelemetry-distro==0.64b0",
+    "opentelemetry-exporter-otlp==1.43.0",
 ]
 
 [project.optional-dependencies]

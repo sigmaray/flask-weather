@@ -44,11 +44,19 @@ services:
       APPSIGNAL_APP_NAME: ${APPSIGNAL_APP_NAME:-}
       APPSIGNAL_APP_ENV: ${APPSIGNAL_APP_ENV:-development}
       APPSIGNAL_RUNNING_IN_CONTAINER: "true"
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-flask-weather}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+      OTEL_METRICS_ENABLED: ${OTEL_METRICS_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}
     volumes:
       - .:/app
     ports:
       - "127.0.0.1:${WEB_PORT:-5000}:5000"
-    command: flask run --host=0.0.0.0 --port=5000
+    command: ["/bin/sh", "scripts/otel-run.sh", "flask", "run", "--host=0.0.0.0", "--port=5000"]
+    networks:
+      - default
+      - infra
     depends_on:
       db:
         condition: service_healthy
@@ -70,9 +78,17 @@ services:
       APPSIGNAL_APP_NAME: ${APPSIGNAL_APP_NAME:-}
       APPSIGNAL_APP_ENV: ${APPSIGNAL_APP_ENV:-development}
       APPSIGNAL_RUNNING_IN_CONTAINER: "true"
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-flask-weather-worker}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+      OTEL_METRICS_ENABLED: ${OTEL_METRICS_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}
     volumes:
       - .:/app
-    command: flask run-worker
+    command: ["/bin/sh", "scripts/otel-run.sh", "flask", "run-worker"]
+    networks:
+      - default
+      - infra
     healthcheck:
       disable: true
     depends_on:
@@ -86,3 +102,8 @@ services:
 volumes:
   postgres_data:
   redis_data:
+
+networks:
+  infra:
+    external: true
+    name: infra

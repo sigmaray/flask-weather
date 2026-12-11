@@ -181,6 +181,12 @@ Worker не обслуживает HTTP, поэтому цикл опроса п
 - **Секреты:** не коммитьте `APPSIGNAL_PUSH_API_KEY` в git; храните в `.env` или секретах деплоя.
 - **Документация:** [установка AppSignal для Python](https://docs.appsignal.com/python/installation), [инструментация Flask](https://docs.appsignal.com/python/instrumentations/flask.html).
 
+## OpenTelemetry и Jaeger (опционально)
+
+В `.env` установите `OTEL_ENABLED=true`, затем перезапустите Compose. Web и worker отправляют трейсы через OTLP/HTTP в `http://jaeger:4318` и отображаются в Jaeger под сервисами `flask-weather` и `flask-weather-worker`. Убедитесь, что приложение подключено к внешней Docker-сети `infra`, используемой Jaeger.
+
+Jaeger хранит трейсы, но не метрики. Поэтому `OTEL_METRICS_ENABLED` по умолчанию выключен; его можно включить, только указав `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` совместимого OTLP metrics collector. Для приложений вне Docker укажите `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`.
+
 ## Панель администратора
 
 После входа вы попадаете в список **Cities**. Все разделы доступны по адресу `/admin`:

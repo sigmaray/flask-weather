@@ -16,13 +16,18 @@ services:
       APPSIGNAL_APP_NAME: ${APPSIGNAL_APP_NAME:-}
       APPSIGNAL_APP_ENV: ${APPSIGNAL_APP_ENV:-production}
       APPSIGNAL_RUNNING_IN_CONTAINER: ${APPSIGNAL_RUNNING_IN_CONTAINER:-true}
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-flask-weather}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+      OTEL_METRICS_ENABLED: ${OTEL_METRICS_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
       interval: 30s
       timeout: 5s
       start_period: 15s
       retries: 3
-    command: gunicorn --bind 0.0.0.0:5000 --workers 2 wsgi:app
+    command: ["/bin/sh", "scripts/otel-run.sh", "gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "wsgi:app"]
     networks:
       - infra
 
@@ -40,7 +45,12 @@ services:
       APPSIGNAL_APP_NAME: ${APPSIGNAL_APP_NAME:-}
       APPSIGNAL_APP_ENV: ${APPSIGNAL_APP_ENV:-production}
       APPSIGNAL_RUNNING_IN_CONTAINER: ${APPSIGNAL_RUNNING_IN_CONTAINER:-true}
-    command: flask run-worker
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-flask-weather-worker}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+      OTEL_METRICS_ENABLED: ${OTEL_METRICS_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}
+    command: ["/bin/sh", "scripts/otel-run.sh", "flask", "run-worker"]
     healthcheck:
       disable: true
     depends_on:

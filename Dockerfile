@@ -12,6 +12,7 @@ COPY requirements.txt pyproject.toml ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY scripts ./scripts
 COPY migrations ./migrations
 COPY __appsignal__.py wsgi.py ./
 RUN pip install --no-cache-dir --no-deps . \
