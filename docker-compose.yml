@@ -27,7 +27,7 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
-    command: ["/bin/sh", "scripts/otel-run.sh", "gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "wsgi:app"]
+    command: ["/usr/local/bin/otel-run", "gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "wsgi:app"]
     networks:
       - infra
 
@@ -50,7 +50,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       OTEL_METRICS_ENABLED: ${OTEL_METRICS_ENABLED:-false}
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:-}
-    command: ["/bin/sh", "scripts/otel-run.sh", "flask", "run-worker"]
+    command: ["/usr/local/bin/otel-run", "flask", "run-worker"]
     healthcheck:
       disable: true
     depends_on:
